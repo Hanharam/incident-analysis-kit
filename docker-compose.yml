@@ -39,7 +39,7 @@ services:
 
   ticket-api:
     build: ./services/ticket-api
-    image: incident-kit/ticket-api
+    image: hanharam/incident-kit:ticket-api
     environment:
       DATABASE_URL: postgresql://ticket_app:${TICKET_APP_PASSWORD}@postgres:5432/tickets
       PAYMENT_URL: http://payment-gateway:9000
@@ -62,7 +62,7 @@ services:
   # 조회만 하는 MCP 서버. 저장소가 꺼져 있어도 떠 있어야 하므로 depends_on을 두지 않는다.
   mcp-server:
     build: ./services/mcp-server
-    image: incident-kit/mcp-server
+    image: hanharam/incident-kit:mcp-server
     environment:
       MCP_TOKENS: ${MCP_TOKENS:-local:${MCP_TOKEN:?.env 파일에 MCP_TOKEN이 필요합니다}}
       DATABASE_URL: postgresql://ops_reader:${OPS_READER_PASSWORD}@postgres:5432/tickets
@@ -79,7 +79,7 @@ services:
 
   # 가상 관객. scripts/scenario.sh가 시작한다.
   audience:
-    image: incident-kit/ticket-api
+    image: hanharam/incident-kit:ticket-api
     profiles: ["audience"]
     command: ["python", "/scripts/audience.py"]
     environment:

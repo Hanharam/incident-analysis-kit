@@ -51,7 +51,8 @@ for name in POSTGRES_PASSWORD TICKET_APP_PASSWORD OPS_READER_PASSWORD GRAFANA_AD
   sed -i "s|^$name=.*|$name=$(openssl rand -hex 24)|" .env
 done
 sed -i 's|^KB_ID=.*|KB_ID=<KB ID>|' .env
-docker compose up -d --build --wait
+docker compose pull
+docker compose up -d --no-build --wait
 ```
 
 KB 검색을 확인한다.
@@ -82,5 +83,6 @@ Grafana는 <http://127.0.0.1:13000/d/ticket-api>에서 본다. 장애는 EC2에�
 
 ## 관리
 
-- 새 코드 반영: `git pull && docker compose up -d --build --wait`
+- 새 코드 반영: 개발 컴퓨터에서 `scripts/publish-images.sh`로 이미지를 올린 뒤, EC2에서 `git pull && docker compose pull && docker compose up -d --no-build --wait`
+- 이미지는 Docker Hub의 공개 저장소 `hanharam/incident-kit`에 있다. 소스 코드가 들어 있으므로 비밀값을 `services/`에 넣지 않는다.
 - 중지: `docker compose --profile audience stop`. 쓰지 않을 때는 인스턴스도 중지한다.
