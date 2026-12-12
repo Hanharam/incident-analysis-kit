@@ -1,0 +1,76 @@
+name: incident-kit
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tickets
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env 파일이 필요합니다}
+      TICKET_APP_PASSWORD: ${TICKET_APP_PASSWORD:?.env 파일이 필요합니다}
+      OPS_READER_PASSWORD: ${OPS_READER_PASSWORD:?.env 파일이 필요합니다}
+      TZ: UTC
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # 초기화용 임시 서버는 TCP를 열지 않으므로 TCP로 확인한다
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "tickets"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # 로그(3100), 지표(9090), 트레이스(3200)는 인증이 없으므로 포트를 밖으로 열지 않는다.
+  # 볼륨을 붙이지 않아 컨테이너를 다시 만들면 관측 데이터가 초기화된다.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.43.0
+    environment:
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?.env 파일이 필요합니다}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ticket-api.yaml:ro
+      - ./grafana/ticket-api.json:/otel-lgtm/dashboards/ticket-api.json:ro
+    healthcheck:
+      test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  ticket-api:
+    build: ./services/ticket-api
+    image: incident-kit/ticket-api
+    environment:
+      DATABASE_URL: postgresql://ticket_app:${TICKET_APP_PASSWORD}@postgres:5432/tickets
+      PAYMENT_URL: http://payment-gateway:9000
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_SEMCONV_STABILITY_OPT_IN: http
+    extra_hosts:
+      # 가짜 결제사는 같은 컨테이너의 별도 프로세스지만 외부 서비스처럼 보이게 한다
+      - "payment-gateway:127.0.0.1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      otel-lgtm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.healthcheck"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # 가상 관객. scripts/scenario.sh가 시작한다.
+  audience:
+    image: incident-kit/ticket-api
+    profiles: ["audience"]
+    command: ["python", "/scripts/audience.py"]
+    environment:
+      API_URL: http://ticket-api:8000
+    volumes:
+      - ./scripts/audience.py:/scripts/audience.py:ro
+    depends_on:
+      ticket-api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
