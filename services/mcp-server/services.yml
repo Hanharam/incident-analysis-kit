@@ -1,0 +1,72 @@
+# 조회할 수 있는 서비스와 지표. 조회문은 서버만 쓰고 도구 결과에는 넣지 않는다.
+# normal은 가상 관객(초당 약 10건)을 정상 실행했을 때의 범위다.
+ticket-api:
+  description: 티켓 예매 API. 좌석 조회, 좌석 선점, 결제를 처리하고 외부 결제사와 PostgreSQL을 사용한다.
+  metrics:
+    request_rate:
+      description: 초당 요청 수
+      unit: req/s
+      normal: 8~12
+      query: sum(rate(http_server_request_duration_seconds_count{service_name="ticket-api"}[1m]))
+    request_rate_by_route:
+      description: API 경로별 초당 요청 수
+      unit: req/s
+      normal: 좌석 조회 약 8, 좌석 선점 약 2, 결제 약 1.7
+      query: sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name="ticket-api"}[1m]))
+    error_rate:
+      description: 전체 요청 중 5xx 응답의 비율
+      unit: "%"
+      normal: "0"
+      query: >-
+        100 * (sum(rate(http_server_request_duration_seconds_count{service_name="ticket-api",http_response_status_code=~"5.."}[1m])) or vector(0))
+        / sum(rate(http_server_request_duration_seconds_count{service_name="ticket-api"}[1m]))
+    response_rate_by_status:
+      description: API 경로와 응답 코드별 초당 응답 수. 409는 이미 선점된 좌석을 요청한 정상 거절이다.
+      unit: req/s
+      normal: 5xx 없음
+      query: sum by (http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count{service_name="ticket-api"}[1m]))
+    latency_p95:
+      description: API 경로별 응답 시간의 95번째 백분위
+      unit: s
+      normal: 좌석 조회와 선점 0.01 이하, 결제 0.3 이하 (결제사가 가끔 느려 일시적으로 1.5까지 오를 수 있음)
+      query: histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{service_name="ticket-api"}[1m])))
+    db_connections_in_use:
+      description: 사용 중인 DB 연결 수
+      unit: 개
+      normal: 0~5
+      query: max(db_pool_in_use{service_name="ticket-api"})
+    db_connections_max:
+      description: DB 연결 최대치 (설정값)
+      unit: 개
+      normal: "20"
+      query: max(db_pool_max{service_name="ticket-api"})
+    db_connections_waiting:
+      description: DB 연결을 기다리는 요청 수
+      unit: 개
+      normal: "0"
+      query: max(db_pool_waiting{service_name="ticket-api"})
+    payment_latency_p50:
+      description: 결제사 응답 시간의 중앙값
+      unit: s
+      normal: 0.1~0.15
+      query: histogram_quantile(0.5, sum by (le) (rate(payment_duration_seconds_bucket{service_name="ticket-api"}[1m])))
+    payment_latency_p95:
+      description: 결제사 응답 시간의 95번째 백분위
+      unit: s
+      normal: 0.3 이하 (가끔 느린 요청이 있어 일시적으로 1.5까지 오를 수 있음)
+      query: histogram_quantile(0.95, sum by (le) (rate(payment_duration_seconds_bucket{service_name="ticket-api"}[1m])))
+    payment_rate_by_outcome:
+      description: 결제사 응답 코드별 초당 호출 수. error는 응답을 받지 못한 경우다.
+      unit: req/s
+      normal: 200만 있음
+      query: sum by (outcome) (rate(payment_duration_seconds_count{service_name="ticket-api"}[1m]))
+    seats_sold:
+      description: 판매된 좌석 수 (누적)
+      unit: 석
+      normal: 결제된 예매 건수와 같음
+      query: max(seats_sold{service_name="ticket-api"})
+    reservations_paid:
+      description: 결제된 예매 건수 (누적)
+      unit: 건
+      normal: 판매된 좌석 수와 같음
+      query: max(reservations_paid{service_name="ticket-api"})
