@@ -66,12 +66,9 @@ services:
     environment:
       MCP_TOKENS: ${MCP_TOKENS:-local:${MCP_TOKEN:?.env 파일에 MCP_TOKEN이 필요합니다}}
       DATABASE_URL: postgresql://ops_reader:${OPS_READER_PASSWORD}@postgres:5432/tickets
-      # 비어 있으면 search_runbook만 오류를 돌려준다. AWS 키는 해당 KB의 bedrock:Retrieve만 허용한 것을 쓴다.
+      # 비어 있으면 search_runbook만 오류를 돌려준다. AWS 인증은 EC2의 IAM 역할을 쓴다.
       KB_ID: ${KB_ID:-}
       KB_REGION: ${KB_REGION:-us-east-1}
-      AWS_ACCESS_KEY_ID: ${KB_AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${KB_AWS_SECRET_ACCESS_KEY:-}
-      AWS_SESSION_TOKEN: ${KB_AWS_SESSION_TOKEN:-}
     ports:
       - "127.0.0.1:8100:8000"
     healthcheck:
