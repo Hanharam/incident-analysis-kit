@@ -56,7 +56,7 @@ def test_rejects_bad_token(header):
 def test_tools_are_read_only():
     tools = with_client(lambda client: client.list_tools()).tools
     assert {t.name for t in tools} == {
-        "list_services", "get_metrics", "search_logs", "search_traces", "get_trace", "list_deploys",
+        "list_services", "get_metrics", "search_logs", "search_traces", "get_trace", "list_deploys", "search_runbook",
     }  # fmt: skip
     assert all(t.annotations.read_only_hint for t in tools)
 
