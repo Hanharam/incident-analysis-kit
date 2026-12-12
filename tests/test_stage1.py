@@ -81,14 +81,14 @@ def test_reader_is_denied(sql):
     assert "permission denied" in result.stderr or "must be owner" in result.stderr
 
 
-def test_only_grafana_is_published():
+def test_only_grafana_and_mcp_are_published():
     published = {}
     for line in compose("ps", "--format", "json").stdout.splitlines():
         container = json.loads(line)
         ports = {(p["URL"], p["PublishedPort"]) for p in container["Publishers"] or [] if p["PublishedPort"]}
         if ports:
             published[container["Service"]] = ports
-    assert published == {"otel-lgtm": {("127.0.0.1", 3000)}}
+    assert published == {"otel-lgtm": {("127.0.0.1", 3000)}, "mcp-server": {("127.0.0.1", 8100)}}
 
 
 def test_stores_reachable_from_other_containers():
