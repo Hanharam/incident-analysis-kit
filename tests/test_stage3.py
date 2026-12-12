@@ -44,14 +44,70 @@ def tool_calls(events: list[dict]) -> list[dict]:
     ]
 
 
-def test_search_runbook():
-    found = call("search_runbook", query="DB 연결을 얻지 못하고 503 응답이 난다", limit=3)
-    assert found["evidence_id"].startswith("doc-") and found["count"] == 3
-    assert found["results"][0]["document"] == "symptom-db-connection-shortage.md"
-    assert not any("README" in r["document"] for r in found["results"])
+@pytest.mark.skipif(not ENV.get("KB_ID"), reason=".env에 KB_ID가 있을 때만 실행")
+def test_search_real_knowledge_base():
+    found = call("search_runbook", query="DB 연결이 반환되지 않을 때 조치와 부작용", limit=3)
+    assert found["evidence_id"].startswith("doc-") and found["count"] > 0
+    assert found["results"][0]["document"].startswith("incident-")
 
-    nothing = call("search_runbook", query="커피 추천")
-    assert nothing["count"] == 0 and nothing["evidence_id"].startswith("doc-")
+
+@pytest.fixture
+def knowledge_base(monkeypatch):
+    """AWS 없이 Retrieve 요청과 응답 처리를 확인한다."""
+    from botocore.stub import Stubber
+
+    monkeypatch.syspath_prepend(str(ROOT / "services/mcp-server"))
+    for name, value in {
+        "MCP_TOKENS": "test:0123456789abcdef", "DATABASE_URL": "postgresql://unused", "KB_ID": "KB12345678",
+        "AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test",
+    }.items():  # fmt: skip
+        monkeypatch.setenv(name, value)
+    from app.config import get_settings
+    from app.stores import knowledge_base
+
+    get_settings.cache_clear()
+    knowledge_base._client.cache_clear()
+    with Stubber(knowledge_base._client()) as stub:
+        yield stub
+    get_settings.cache_clear()
+    knowledge_base._client.cache_clear()
+
+
+def test_knowledge_base_result(knowledge_base):
+    from app.server import search_runbook
+
+    s3 = {"type": "S3", "s3Location": {"uri": "s3://bucket/runbooks/incident.md"}}
+    knowledge_base.add_response(
+        "retrieve",
+        {"retrievalResults": [{"content": {"text": "본문"}, "location": s3, "score": 0.51234}]},
+        {
+            "knowledgeBaseId": "KB12345678",
+            "retrievalQuery": {"text": "연결 부족"},
+            "retrievalConfiguration": {"vectorSearchConfiguration": {"numberOfResults": 2}},
+        },
+    )
+    found = search_runbook("연결 부족", 2)
+    assert found["evidence_id"].startswith("doc-")
+    assert found["results"] == [{"document": "incident.md", "excerpt": "본문", "score": 0.51}]
+
+
+def test_knowledge_base_error_hides_account_details(knowledge_base):
+    from app.server import search_runbook
+
+    knowledge_base.add_client_error("retrieve", "AccessDeniedException", "arn:aws:iam::123456789012:user/x")
+    with pytest.raises(Exception, match="AccessDeniedException") as error:
+        search_runbook("연결 부족", 2)
+    assert "123456789012" not in str(error.value)
+
+
+def test_missing_knowledge_base_is_an_error(knowledge_base, monkeypatch):
+    from app.config import get_settings
+    from app.server import search_runbook
+
+    monkeypatch.setenv("KB_ID", "")
+    get_settings.cache_clear()
+    with pytest.raises(Exception, match="KB_ID"):
+        search_runbook("연결 부족", 2)
 
 
 @needs_claude
@@ -88,5 +144,6 @@ def test_report_for_scenario_1(tmp_path):
     issued = set(re.findall(r"(?:metric|log|trace|deploy|doc)-[0-9a-f]{6}", results))
     cited = set(re.findall(r"(?:metric|log|trace|deploy|doc)-[0-9a-f]{6}", text))
     assert cited <= issued, f"조회한 적 없는 근거: {cited - issued}"
-    assert {c.split("-")[0] for c in cited} == {"metric", "log", "trace", "deploy", "doc"}
+    assert {c.split("-")[0] for c in cited} >= {"metric", "log", "trace", "deploy"}
+    assert not ENV.get("KB_ID") or "doc-" in text
     assert "v1.5.0" in text and "v1.4.0" in text

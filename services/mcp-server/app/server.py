@@ -10,7 +10,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from app.config import Service, get_catalog
-from app.stores import deployments, loki, prometheus, runbooks, tempo
+from app.stores import deployments, knowledge_base, loki, prometheus, tempo
 from app.timerange import TimeRange, iso, now
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -190,9 +190,9 @@ def search_runbook(
     query: Annotated[str, Field(min_length=2, max_length=300, description="증상이나 조치를 설명하는 문장")],
     limit: Annotated[int, Field(ge=1, le=10, description="가져올 발췌 개수")] = 5,
 ) -> dict[str, Any]:
-    """대응 문서, 과거 장애 보고서, 서비스 설명에서 관련된 부분을 찾는다.
+    """과거 장애 사례와 서비스 설명에서 관련된 부분을 찾는다. 조치와 부작용을 확인할 때 쓴다.
 
     과거 장애는 증상이 비슷해도 원인이 다를 수 있으므로 지금 데이터와 맞는지 확인하고 참고한다.
     """
-    found = runbooks.search(query, limit)
+    found = knowledge_base.search(query, limit)
     return _evidence("doc", {"query": query, "count": len(found), "results": found})

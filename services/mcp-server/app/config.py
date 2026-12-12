@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     loki_url: str = "http://otel-lgtm:3100"
     prometheus_url: str = "http://otel-lgtm:9090"
     tempo_url: str = "http://otel-lgtm:3200"
-    runbook_dir: Path = Path("/runbooks")
+    # 비어 있으면 search_runbook만 오류를 돌려주고 나머지 도구는 동작한다
+    kb_id: str = ""
+    kb_region: str = "us-east-1"
     timezone: str = "Asia/Seoul"
     store_timeout_seconds: float = 10.0
 
