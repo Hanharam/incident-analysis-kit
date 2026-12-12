@@ -1,0 +1,18 @@
+# 인증 정보
+.env
+.env.*
+!.env.example
+
+# 생성된 보고서
+reports/*
+!reports/README.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# macOS, Office 임시 파일
+.DS_Store
+~$*
