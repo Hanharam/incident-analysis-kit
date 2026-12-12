@@ -2,6 +2,7 @@
 
 import logging
 
+from fastapi import FastAPI
 from opentelemetry import metrics, trace
 from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
@@ -19,7 +20,8 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-from app import db, demo
+from app.core.database import Database
+from app.internal import demo
 
 METRIC_INTERVAL_MS = 10_000
 
@@ -39,7 +41,7 @@ def _add_version(record: logging.LogRecord) -> bool:
     return True
 
 
-def setup(app) -> None:
+def setup(app: FastAPI, database: Database) -> None:
     resource = Resource.create({"service.name": "ticket-api"})
 
     tracer_provider = TracerProvider(resource=resource)
@@ -63,22 +65,22 @@ def setup(app) -> None:
     logger.propagate = False
 
     _providers.extend([tracer_provider, meter_provider, logger_provider])
-    _gauges(meter_provider.get_meter("ticket-api"))
+    _gauges(meter_provider.get_meter("ticket-api"), database)
 
     FastAPIInstrumentor.instrument_app(app, excluded_urls="healthz", exclude_spans=["send", "receive"])
     HTTPXClientInstrumentor().instrument()
     PsycopgInstrumentor().instrument()
 
 
-def _gauges(meter) -> None:
+def _gauges(meter: metrics.Meter, database: Database) -> None:
     def gauge(name: str, read, description: str) -> None:
         meter.create_observable_gauge(
             name, callbacks=[lambda _options: [Observation(read())]], description=description
         )
 
-    gauge("db_pool_in_use", db.in_use, "사용 중인 DB 연결 수")
-    gauge("db_pool_max", lambda: db.POOL_MAX, "DB 연결 최대치")
-    gauge("db_pool_waiting", db.waiting, "DB 연결을 기다리는 요청 수")
+    gauge("db_pool_in_use", database.in_use, "사용 중인 DB 연결 수")
+    gauge("db_pool_max", lambda: database.pool_max, "DB 연결 최대치")
+    gauge("db_pool_waiting", database.waiting, "DB 연결을 기다리는 요청 수")
     gauge("seats_sold", lambda: demo.current().seats_sold, "판매된 좌석 수")
     gauge("reservations_paid", lambda: demo.current().reservations_paid, "결제된 예매 건수")
 

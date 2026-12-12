@@ -6,9 +6,12 @@
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from app import db
+import psycopg
+
+from app.core.database import Database
 
 
 @dataclass(frozen=True)
@@ -27,7 +30,7 @@ def current() -> State:
     return _state
 
 
-def _refresh(conn) -> None:
+def _refresh(conn: psycopg.Connection, on_deploy: Callable[[], None]) -> None:
     global _state
     row = conn.execute(
         """SELECT scenario, app_version,
@@ -36,15 +39,18 @@ def _refresh(conn) -> None:
            FROM demo_state"""
     ).fetchone()
     if row:
+        deployed = _state.app_version not in ("unknown", row[1])
         _state = State(*row)
+        if deployed:
+            on_deploy()
 
 
-def _loop() -> None:
+def _loop(database: Database, on_deploy: Callable[[], None]) -> None:
     conn = None
     while not _stop.is_set():
         try:
-            conn = conn or db.background_connection()
-            _refresh(conn)
+            conn = conn or database.untraced_connection()
+            _refresh(conn, on_deploy)
         except Exception:
             if conn:
                 conn.close()
@@ -52,8 +58,9 @@ def _loop() -> None:
         _stop.wait(2)
 
 
-def start() -> None:
-    threading.Thread(target=_loop, daemon=True, name="state").start()
+def start(database: Database, on_deploy: Callable[[], None]) -> None:
+    """상태를 읽기 시작한다. 앱 버전이 바뀌면 on_deploy를 호출한다."""
+    threading.Thread(target=_loop, args=(database, on_deploy), daemon=True, name="state").start()
     deadline = time.monotonic() + 10
     while _state.app_version == "unknown" and time.monotonic() < deadline:
         time.sleep(0.1)
