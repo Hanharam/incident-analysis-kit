@@ -2,7 +2,7 @@
 
 Claude Code에 "예매가 왜 안 돼?"라고 물으면 지표, 로그, 트레이스, 배포 이력을 조회해 원인을 찾고, 근거가 붙은 조치 보고서를 작성하는 키트입니다.
 
-> **현재 상태:** 1단계(예매 API, 관측 데이터, 장애 1)까지 구현했습니다. MCP 서버, Skill, Hook은 아직 없습니다.
+> **현재 상태:** 2단계(예매 API, 관측 데이터, 장애 1, MCP 조회 도구 6개)까지 구현했습니다. 대응 문서 검색, Skill, Hook은 아직 없습니다.
 
 ## 구성
 
@@ -24,10 +24,10 @@ Claude Code에 "예매가 왜 안 돼?"라고 물으면 지표, 로그, 트레�
 
 ## 로컬에서 장애 1 재현하기
 
-Docker가 필요합니다. 디스크 약 4.5GB와 실행 중 메모리 약 1.2GB를 사용합니다.
+Docker가 필요합니다. 디스크 약 4.5GB와 실행 중 메모리 약 1.5GB를 사용합니다.
 
 ```bash
-cp .env.example .env          # 비밀번호를 바꾼 뒤 시작하세요
+cp .env.example .env          # 비밀번호와 MCP_TOKEN을 바꾼 뒤 시작하세요
 docker compose up -d --build --wait
 scripts/scenario.sh normal    # 정상 상태로 5분 실행
 scripts/scenario.sh 1         # 장애 1 시작, 2분 안에 증상이 나타남
@@ -35,6 +35,17 @@ scripts/scenario.sh reset     # 예매와 관측 데이터 초기화
 ```
 
 지표, 로그, 트레이스는 <http://127.0.0.1:3000/d/ticket-api>에서 로그인 없이 볼 수 있습니다. 가상 관객은 `reset`을 실행할 때까지 계속 요청을 보냅니다.
+
+## Claude Code에서 질문하기
+
+이 폴더에서 환경 변수를 불러온 뒤 Claude Code를 실행합니다. 처음 한 번은 `.mcp.json`의 `incident-kit` 서버를 사용할지 묻습니다.
+
+```bash
+set -a; source .env; set +a
+claude
+```
+
+`/mcp`에서 `incident-kit`이 연결됐는지 확인하고 "예매가 왜 안 돼?"처럼 질문하세요.
 
 ## 폴더
 
