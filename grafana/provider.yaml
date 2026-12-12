@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: ticket-api
+    type: file
+    options:
+      path: /otel-lgtm/dashboards
