@@ -65,4 +65,5 @@ claude
 ## 문서
 
 - [상세 설계](docs/PLAN.md)
+- [EC2 설치](docs/EC2.md)
 - [제출용 계획서 PDF](docs/장애분석키트_계획서.pdf) · [Word](docs/장애분석키트_계획서.docx)
