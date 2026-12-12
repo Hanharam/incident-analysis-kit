@@ -2,7 +2,7 @@
 
 Claude Code에 "예매가 왜 안 돼?"라고 물으면 지표, 로그, 트레이스, 배포 이력을 조회해 원인을 찾고, 근거가 붙은 조치 보고서를 작성하는 키트입니다.
 
-> **현재 상태:** 계획을 마치고 구현을 준비하는 단계입니다. 아직 실행할 수 있는 코드는 없습니다.
+> **현재 상태:** 1단계(예매 API, 관측 데이터, 장애 1)까지 구현했습니다. MCP 서버, Skill, Hook은 아직 없습니다.
 
 ## 구성
 
@@ -20,9 +20,21 @@ Claude Code에 "예매가 왜 안 돼?"라고 물으면 지표, 로그, 트레�
 | 방식 | 필요한 것 | 용도 |
 |---|---|---|
 | 공용 서버 연결 | Claude Code, 접속 토큰 | EC2의 MCP 서버를 함께 사용 |
-| 로컬 설치 | Claude Code, Docker | AWS 없이 내 컴퓨터에서 전체 실행 |
+| 로컬 설치 | Claude Code, Docker, KB 검색 전용 AWS 인증 정보 | 내 컴퓨터에서 실행하고 문서 검색만 Bedrock KB 사용 |
 
-설치 명령은 구현이 끝나면 추가합니다.
+## 로컬에서 장애 1 재현하기
+
+Docker가 필요합니다. 디스크 약 4.5GB와 실행 중 메모리 약 1.2GB를 사용합니다.
+
+```bash
+cp .env.example .env          # 비밀번호를 바꾼 뒤 시작하세요
+docker compose up -d --build --wait
+scripts/scenario.sh normal    # 정상 상태로 5분 실행
+scripts/scenario.sh 1         # 장애 1 시작, 2분 안에 증상이 나타남
+scripts/scenario.sh reset     # 예매와 관측 데이터 초기화
+```
+
+지표, 로그, 트레이스는 <http://127.0.0.1:3000/d/ticket-api>에서 로그인 없이 볼 수 있습니다. 가상 관객은 `reset`을 실행할 때까지 계속 요청을 보냅니다.
 
 ## 폴더
 
@@ -33,7 +45,9 @@ Claude Code에 "예매가 왜 안 돼?"라고 물으면 지표, 로그, 트레�
 | [`services/mcp-server/`](services/mcp-server/) | 조회 전용 MCP 서버 |
 | [`db/`](db/) | 테이블과 계정 설정 |
 | [`runbooks/`](runbooks/) | KB에 올릴 대응 문서 원본 |
+| [`grafana/`](grafana/) | 대시보드 |
 | [`scripts/`](scripts/) | 장애 실행, 가상 관객 |
+| [`tests/`](tests/) | 단계별 자동 확인 |
 | [`eval/`](eval/) | 비교 질문, 정답, 결과 |
 | [`reports/`](reports/) | 생성된 보고서 (Git 제외) |
 
