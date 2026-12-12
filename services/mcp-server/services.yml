@@ -26,7 +26,7 @@ ticket-api:
       normal: 5xx 없음
       query: sum by (http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count{service_name="ticket-api"}[1m]))
     latency_p95:
-      description: API 경로별 응답 시간의 95번째 백분위
+      description: API 경로별 응답 시간의 95번째 백분위. 구간별 집계로 추정한 값이라 1초가 넘으면 오차가 크므로 정확한 시간은 트레이스로 확인한다.
       unit: s
       normal: 좌석 조회와 선점 0.01 이하, 결제 0.3 이하 (결제사가 가끔 느려 일시적으로 1.5까지 오를 수 있음)
       query: histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{service_name="ticket-api"}[1m])))

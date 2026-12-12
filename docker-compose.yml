@@ -66,6 +66,8 @@ services:
     environment:
       MCP_TOKENS: ${MCP_TOKENS:-local:${MCP_TOKEN:?.env 파일에 MCP_TOKEN이 필요합니다}}
       DATABASE_URL: postgresql://ops_reader:${OPS_READER_PASSWORD}@postgres:5432/tickets
+    volumes:
+      - ./runbooks:/runbooks:ro
     ports:
       - "127.0.0.1:8100:8000"
     healthcheck:

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     loki_url: str = "http://otel-lgtm:3100"
     prometheus_url: str = "http://otel-lgtm:9090"
     tempo_url: str = "http://otel-lgtm:3200"
+    runbook_dir: Path = Path("/runbooks")
     timezone: str = "Asia/Seoul"
     store_timeout_seconds: float = 10.0
 
