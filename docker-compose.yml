@@ -65,12 +65,14 @@ services:
     image: hanharam/incident-kit:mcp-server
     environment:
       MCP_TOKENS: ${MCP_TOKENS:-local:${MCP_TOKEN:?.env 파일에 MCP_TOKEN이 필요합니다}}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
       DATABASE_URL: postgresql://ops_reader:${OPS_READER_PASSWORD}@postgres:5432/tickets
       # 비어 있으면 search_runbook만 오류를 돌려준다. AWS 인증은 EC2의 IAM 역할을 쓴다.
       KB_ID: ${KB_ID:-}
       KB_REGION: ${KB_REGION:-us-east-1}
     ports:
-      - "127.0.0.1:8100:8000"
+      # 공용 서버에서만 .env의 MCP_BIND로 외부에 연다. 보안 그룹에서 접속할 IP를 제한한다
+      - "${MCP_BIND:-127.0.0.1}:8100:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
       interval: 3s

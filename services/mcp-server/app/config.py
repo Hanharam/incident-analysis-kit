@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     # "이름:토큰"을 쉼표로 잇는다. 사용자별로 발급하고 한 명만 폐기할 수 있다.
     mcp_tokens: Annotated[dict[str, SecretStr], NoDecode]
     database_url: SecretStr
+    # localhost 외에 요청을 받을 "주소:포트". 쉼표로 잇는다
+    mcp_allowed_hosts: Annotated[list[str], NoDecode] = []
     loki_url: str = "http://otel-lgtm:3100"
     prometheus_url: str = "http://otel-lgtm:9090"
     tempo_url: str = "http://otel-lgtm:3200"
@@ -38,6 +40,13 @@ class Settings(BaseSettings):
         if not tokens:
             raise ValueError("MCP_TOKENS가 비어 있습니다")
         return tokens
+
+    @field_validator("mcp_allowed_hosts", mode="before")
+    @classmethod
+    def _parse_hosts(cls, value: str | list[str]) -> list[str]:
+        if isinstance(value, str):
+            return [host for part in value.split(",") if (host := part.strip())]
+        return value
 
 
 class Metric(BaseModel):

@@ -2,7 +2,7 @@
 
 Claude Code에 "예매가 왜 안 돼?"라고 물으면 지표, 로그, 트레이스, 배포 이력을 조회해 원인을 찾고, 근거가 붙은 조치 보고서를 작성하는 키트입니다.
 
-> **현재 상태:** 3단계(예매 API, 관측 데이터, 장애 1, MCP 조회 도구 7개, 분석 Skill)를 구현했습니다. 대응 문서 검색은 EC2의 IAM 역할로 Bedrock KB에 접근하므로 EC2에서만 동작하며, 실제 검색은 확인 전입니다. Hook과 장애 2~5는 아직 없습니다.
+> **현재 상태:** 3단계(예매 API, 관측 데이터, 장애 1, MCP 조회 도구 7개, 분석 Skill)를 구현했습니다. 대응 문서 검색은 EC2의 IAM 역할로 Bedrock KB에 접근하므로 EC2에서만 동작합니다. Hook과 장애 2~5는 아직 없습니다.
 
 ## 구성
 
@@ -19,7 +19,7 @@ Claude Code에 "예매가 왜 안 돼?"라고 물으면 지표, 로그, 트레�
 
 | 방식 | 필요한 것 | 용도 |
 |---|---|---|
-| 공용 서버 연결 | Claude Code, 접속 토큰 | EC2의 MCP 서버를 함께 사용 |
+| 공용 서버 연결 | Claude Code, [플러그인](plugin/README.md), 접속 토큰 | EC2의 MCP 서버를 함께 사용 |
 | 로컬 설치 | Claude Code, Docker | 내 컴퓨터에서 실행. 문서 검색을 뺀 도구 6개 사용 |
 
 ## 로컬에서 장애 1 재현하기
@@ -54,6 +54,7 @@ claude
 | [`docs/`](docs/) | 제출용 계획서와 상세 설계 |
 | [`services/ticket-api/`](services/ticket-api/) | 예매 API와 장애 동작 |
 | [`services/mcp-server/`](services/mcp-server/) | 조회 전용 MCP 서버 |
+| [`plugin/`](plugin/) | 사용자에게 배포할 플러그인(MCP 연결, Skill) |
 | [`db/`](db/) | 테이블과 계정 설정 |
 | [`runbooks/`](runbooks/) | KB에 올릴 대응 문서 원본 |
 | [`grafana/`](grafana/) | 대시보드 |

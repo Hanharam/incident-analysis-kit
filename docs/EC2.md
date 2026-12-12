@@ -1,6 +1,6 @@
 # EC2 설치
 
-전체 구성(컨테이너 4개)을 EC2 1대에 올리고 SSH 터널로 접속하는 방법이다. 여러 명이 HTTPS로 접속하는 구성은 8단계에서 추가한다.
+전체 구성(컨테이너 4개)을 EC2 1대에 올리고 접속하는 방법이다. 관리자는 SSH 터널로, 다른 사용자는 플러그인으로 접속한다.
 
 ## 필요한 인스턴스
 
@@ -11,7 +11,7 @@
 | 디스크 | 여유 10GB 이상 |
 | IAM 역할 | 사용할 KB의 `bedrock:Retrieve`가 허용된 역할 |
 | 메타데이터 옵션 | 응답 홉 제한(hop limit) 2. 1이면 컨테이너에서 IAM 역할을 쓸 수 없음 |
-| 보안 그룹 | 본인 IP에서 SSH(22)만 허용. 3000, 8100은 열지 않음 |
+| 보안 그룹 | 본인 IP에서 SSH(22)만 허용. 다른 사용자에게 공개할 때만 8100을 사용자 IP에 허용(5번). 3000은 열지 않음 |
 
 ## 1. 코드 내려받기 (EC2)
 
@@ -80,6 +80,30 @@ claude
 ```
 
 Grafana는 <http://127.0.0.1:13000/d/ticket-api>에서 본다. 장애는 EC2에서 `scripts/scenario.sh`로 실행한다.
+
+## 5. 다른 사용자에게 공개
+
+HTTPS 없이 HTTP로 연다. **토큰과 조회 결과가 암호화되지 않으므로** 보안 그룹에서 접속할 IP를 반드시 제한한다.
+
+1. 보안 그룹에 인바운드 규칙을 추가한다: TCP 8100, 소스는 사용자의 공인 IP(`/32`). `0.0.0.0/0`으로 열지 않는다.
+2. EC2에서 사용자별 토큰을 만들고 외부 접속을 켠다. `MCP_TOKENS`를 넣으면 기존 `MCP_TOKEN`은 쓸 수 없으므로 관리자 것도 함께 넣는다.
+
+```bash
+cd ~/incident-analysis-kit
+PUBLIC_IP=<EC2 공인 IP>
+cat >> .env <<EOF
+MCP_TOKENS=admin:$(openssl rand -hex 24),alice:$(openssl rand -hex 24)
+MCP_BIND=0.0.0.0
+MCP_ALLOWED_HOSTS=$PUBLIC_IP:8100
+EOF
+docker compose up -d --no-build --wait mcp-server
+grep ^MCP_TOKENS= .env
+```
+
+3. 사용자에게 `http://<EC2 공인 IP>:8100/mcp`와 본인 토큰만 전달한다. 설치 방법은 [플러그인 안내](../plugin/README.md)에 있다.
+
+- 한 명을 폐기하려면 `MCP_TOKENS`에서 지우고 위의 `docker compose up`을 다시 실행한다.
+- 인스턴스를 중지했다 켜면 공인 IP가 바뀐다. 탄력적 IP를 연결하거나, `MCP_ALLOWED_HOSTS`를 고치고 사용자에게 새 주소를 알린다.
 
 ## 관리
 

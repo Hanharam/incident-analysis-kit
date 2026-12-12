@@ -1,0 +1,28 @@
+{
+  "name": "incident-kit",
+  "version": "0.1.0",
+  "description": "서비스 장애의 원인을 지표, 로그, 트레이스, 배포 이력으로 조사해 근거가 붙은 보고서를 쓴다",
+  "author": { "name": "Hanharam" },
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "서버 주소",
+      "description": "관리자에게 받은 MCP 서버 주소. 예: http://203.0.113.10:8100/mcp",
+      "required": true
+    },
+    "token": {
+      "type": "string",
+      "title": "개인 토큰",
+      "description": "관리자에게 받은 접속 토큰",
+      "sensitive": true,
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "incident-kit": {
+      "type": "http",
+      "url": "${user_config.server_url}",
+      "headers": { "Authorization": "Bearer ${user_config.token}" }
+    }
+  }
+}
