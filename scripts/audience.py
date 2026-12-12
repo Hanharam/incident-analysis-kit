@@ -1,7 +1,7 @@
 """가상 관객. 서버 응답 속도와 상관없이 일정한 속도로 요청을 보낸다.
 
-초당 좌석 조회 8건, 선점 2건. 선점의 15%는 이미 잡힌 좌석을 고르고, 성공하면 바로 결제한다.
-좌석 5,000개로 약 45분 동안 매진되지 않는다.
+기본은 초당 좌석 조회 8건, 선점 2건이다. 선점의 10%는 이미 잡힌 좌석을 고르고, 6%는 두 명이 같은 좌석을
+동시에 고른다. 성공하면 바로 결제한다. 좌석 5,000개로 약 45분 동안 매진되지 않는다.
 """
 
 import asyncio
@@ -12,9 +12,10 @@ from collections import Counter
 
 import httpx
 
-VIEWS_PER_SECOND = 8
-HOLDS_PER_SECOND = 2
-TAKEN_SEAT_RATIO = 0.15
+VIEWS_PER_SECOND = float(os.environ.get("VIEWS_PER_SECOND", 8))
+HOLDS_PER_SECOND = float(os.environ.get("HOLDS_PER_SECOND", 2))
+TAKEN_SEAT_RATIO = 0.10
+RIVAL_RATIO = 0.06
 TOTAL_SEATS = 5000
 
 available: set[int] = set()
@@ -34,11 +35,14 @@ async def view(client: httpx.AsyncClient) -> None:
 
 async def book(client: httpx.AsyncClient) -> None:
     if taken and (not available or random.random() < TAKEN_SEAT_RATIO):
-        seat_id = random.choice(taken)
+        await hold_and_pay(client, random.choice(taken))
     elif available:
         seat_id = available.pop()
-    else:
-        return
+        people = 2 if random.random() < RIVAL_RATIO else 1
+        await asyncio.gather(*(hold_and_pay(client, seat_id) for _ in range(people)))
+
+
+async def hold_and_pay(client: httpx.AsyncClient, seat_id: int) -> None:
     response = await client.post(f"/seats/{seat_id}/hold")
     results[f"hold {response.status_code}"] += 1
     if response.status_code != 201:
@@ -72,7 +76,7 @@ async def report() -> None:
 
 
 async def main() -> None:
-    limits = httpx.Limits(max_connections=200)
+    limits = httpx.Limits(max_connections=1000)
     tasks: set = set()
     async with httpx.AsyncClient(base_url=os.environ["API_URL"], timeout=15, limits=limits) as client:
         await asyncio.gather(

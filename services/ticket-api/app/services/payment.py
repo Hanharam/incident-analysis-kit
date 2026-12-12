@@ -19,7 +19,11 @@ payment_duration = metrics.get_meter("ticket-api").create_histogram(
 class PaymentClient:
     def __init__(self, settings: Settings) -> None:
         self._slow_seconds = settings.payment_slow_seconds
-        self._client = httpx.Client(base_url=settings.payment_url, timeout=settings.payment_timeout_seconds)
+        self._client = httpx.Client(
+            base_url=settings.payment_url,
+            timeout=settings.payment_timeout_seconds,
+            headers={"Authorization": f"Bearer {settings.payment_api_key}"},
+        )
 
     def close(self) -> None:
         self._client.close()
@@ -31,8 +35,10 @@ class PaymentClient:
         try:
             response = self._client.post("/v1/charges", json={"reservation_id": reservation_id})
             outcome = str(response.status_code)
-            response.raise_for_status()
-            return True
+            if response.is_error:
+                message = f"결제 실패: 결제사 응답 {response.status_code} {response.text[:200]}"
+                logger.error(message, extra={"feature": "pay_reservation"})
+            return response.is_success
         except httpx.HTTPError as exc:
             logger.error("결제 실패: %s", exc, extra={"feature": "pay_reservation"})
             return False

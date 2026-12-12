@@ -3,10 +3,12 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from anyio import to_thread
 from fastapi import FastAPI
 
 from app import exceptions
 from app.core import telemetry
+from app.core.config import get_settings
 from app.core.telemetry import logger
 from app.dependencies import get_database, get_payment_client
 from app.internal import demo
@@ -19,6 +21,7 @@ def _log_started() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    to_thread.current_default_thread_limiter().total_tokens = get_settings().worker_threads
     database = get_database()
     demo.start(database, on_deploy=_log_started)
     database.open()

@@ -108,5 +108,7 @@ grep ^MCP_TOKENS= .env
 ## 관리
 
 - 새 코드 반영: 개발 컴퓨터에서 `scripts/publish-images.sh`로 이미지를 올린 뒤, EC2에서 `git pull && docker compose pull && docker compose up -d --no-build --wait`
+- `db/`가 바뀌었으면 이어서 `scripts/scenario.sh reset`을 실행한다. 예매, 관측 데이터를 지우고 좌석 조회 함수를 반영한다.
+- 대응 문서 반영: `runbooks/`에서 `README.md`를 뺀 문서를 KB의 S3 위치에 올리고 AWS 콘솔에서 KB 데이터 소스를 동기화한다.
 - 이미지는 Docker Hub의 공개 저장소 `hanharam/incident-kit`에 있다. 소스 코드가 들어 있으므로 비밀값을 `services/`에 넣지 않는다.
 - 중지: `docker compose --profile audience stop`. 쓰지 않을 때는 인스턴스도 중지한다.

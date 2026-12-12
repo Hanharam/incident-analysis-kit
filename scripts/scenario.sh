@@ -7,11 +7,14 @@ usage() {
   cat <<'TXT'
 사용법: scripts/scenario.sh <명령>
   normal [분]  가상 관객을 정상 상태로 실행해 비교 기준을 만든다 (기본 5분)
-  1            장애 1을 시작하고 증상이 나타날 때까지 기다린다
+  1~5          장애를 시작하고 증상이 나타날 때까지 기다린다
   reset        예매와 관측 데이터를 모두 지우고 처음 상태로 되돌린다
 TXT
   exit 1
 }
+
+# 이미 만들어진 DB에도 좌석 조회 함수를 반영한다
+apply_schema() { docker compose exec -T postgres psql -U postgres -d tickets -v ON_ERROR_STOP=1 -q < db/seat_list.sql; }
 
 sql() { docker compose exec -T postgres psql -U postgres -d tickets -v ON_ERROR_STOP=1 -qAtc "$1"; }
 
@@ -40,6 +43,17 @@ deploy() {
        COMMIT;"
 }
 
+# 장애와 무관한 배포를 하고 1분 뒤에 장애를 시작한다
+unrelated_deploy_then() {
+  deploy 0 v1.5.0 "$2"
+  echo "v1.5.0을 배포했습니다. 1분 뒤 장애를 시작합니다. ($(date '+%H:%M:%S'))"
+  sleep 60
+  sql "UPDATE demo_state SET scenario = $1"
+}
+
+started() { echo "장애 $1을 시작했습니다. ($(date '+%H:%M:%S'))"; }
+failed() { errors_5xx 1m; }
+
 # wait_symptom <설명> <현재 값을 출력하는 명령> <기준값>: 2분 안에 기준값에 도달해야 한다
 wait_symptom() {
   local started=$SECONDS value
@@ -61,6 +75,7 @@ normal)
   [[ "$minutes" =~ ^[1-9][0-9]*$ ]] || usage
   require_normal
   docker compose up -d --wait 2>/dev/null
+  apply_schema
   start_audience
   echo "정상 상태로 ${minutes}분간 실행합니다. ($(date '+%H:%M:%S') 시작)"
   sleep $((minutes * 60))
@@ -72,16 +87,49 @@ normal)
   require_normal
   start_audience
   deploy 1 v1.5.0 '좌석 선점 응답 코드 정리'
-  echo "장애 1을 시작했습니다. ($(date '+%H:%M:%S'))"
+  started 1
   in_use() { metric db_pool_in_use; }
-  failed() { errors_5xx 1m; }
   wait_symptom "사용 중인 DB 연결 수" in_use 20
   wait_symptom "최근 1분간 5xx 응답 수" failed 1
   ;;
+2)
+  require_normal
+  start_audience
+  deploy 2 v1.5.0 '좌석 선점 코드 구조 정리'
+  started 2
+  oversold() { metric 'max(reservations_paid) - max(seats_sold)'; }
+  wait_symptom "판매 좌석보다 많은 예매 건수" oversold 3
+  ;;
+3)
+  require_normal
+  start_audience
+  unrelated_deploy_then 3 '좌석 목록 응답 필드 순서 정리'
+  started 3
+  slow() { metric 'histogram_quantile(0.5, sum by (le) (rate(payment_duration_seconds_bucket[1m])))'; }
+  wait_symptom "결제사 응답 시간 중앙값(초)" slow 2
+  ;;
+4)
+  require_normal
+  start_audience
+  sql 'UPDATE demo_state SET scenario = 4'
+  docker compose --profile rush up -d --no-recreate audience-rush 2>/dev/null
+  started 4
+  requests() { metric 'sum(rate(http_server_request_duration_seconds_count[1m]))'; }
+  wait_symptom "초당 요청 수" requests 50
+  wait_symptom "최근 1분간 5xx 응답 수" failed 1
+  ;;
+5)
+  require_normal
+  start_audience
+  unrelated_deploy_then 5 '결제 완료 문구 수정'
+  started 5
+  wait_symptom "최근 1분간 5xx 응답 수" failed 1
+  ;;
 reset)
-  docker compose --profile audience rm -sf audience 2>/dev/null
+  docker compose --profile audience --profile rush rm -sf audience audience-rush 2>/dev/null
   docker compose stop ticket-api 2>/dev/null
   docker compose up -d --wait postgres 2>/dev/null
+  apply_schema
   sql 'CALL reset_demo()'
   docker compose up -d --wait --force-recreate otel-lgtm ticket-api 2>/dev/null
   echo "초기화했습니다."

@@ -16,3 +16,6 @@ __pycache__/
 # macOS, Office 임시 파일
 .DS_Store
 ~$*
+
+# 비교 검증 결과
+eval/results/

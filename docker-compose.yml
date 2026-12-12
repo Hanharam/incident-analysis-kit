@@ -11,6 +11,7 @@ services:
       TZ: UTC
     volumes:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./db/seat_list.sql:/docker-entrypoint-initdb.d/seat_list.sql:ro
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       # 초기화용 임시 서버는 TCP를 열지 않으므로 TCP로 확인한다
@@ -80,7 +81,7 @@ services:
       retries: 20
 
   # 가상 관객. scripts/scenario.sh가 시작한다.
-  audience:
+  audience: &audience
     image: hanharam/incident-kit:ticket-api
     profiles: ["audience"]
     command: ["python", "/scripts/audience.py"]
@@ -91,6 +92,15 @@ services:
     depends_on:
       ticket-api:
         condition: service_healthy
+
+  # 평소 관객에 더해 몰려드는 관객
+  audience-rush:
+    <<: *audience
+    profiles: ["rush"]
+    environment:
+      API_URL: http://ticket-api:8000
+      VIEWS_PER_SECOND: 140
+      HOLDS_PER_SECOND: 3
 
 volumes:
   postgres-data:
