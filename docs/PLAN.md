@@ -166,6 +166,43 @@ mcp-server (조회만, LLM 없음)
 - 서비스의 원인을 대신 답하는 `diagnose` 같은 도구는 만들지 않는다.
 - 저장소에 연결할 수 없으면 "결과 없음"과 구분되는 오류를 반환한다.
 
+### 예매 서비스에 맞춘 예시
+
+기존 MCP를 고쳐 쓴 것이 아니라 예매 서비스에 필요한 조회만 골라 직접 만들었다. 범용 조회 도구와 다른 점은 다음과 같다.
+
+| 도구 | 범용 조회 도구 | 이 키트 | 예매 서비스에서 필요한 이유 |
+|---|---|---|---|
+| `get_metrics` | PromQL을 직접 작성 | `db_connections_in_use` 같은 이름으로 조회하고, 정상 범위(0~5개)를 함께 반환 | 값이 정상인지 모르는 개발자도 바로 비교할 수 있음 |
+| `get_metrics` | 요청 수, 오류율 같은 일반 지표 중심 | `seats_sold`(판매 좌석 수)와 `reservations_paid`(결제된 예매 건수)를 제공하고, 정상 기준을 "두 값이 같음"으로 명시 | 중복 판매는 오류가 나지 않아 일반 지표로는 보이지 않음 |
+| `get_metrics` | 응답 코드 409를 4xx 오류로 집계 | 409는 "이미 선점된 좌석을 요청한 정상 거절"이라고 설명에 명시 | 인기 좌석에 요청이 몰린 것을 장애로 착각하지 않음 |
+| `search_logs` | LogQL을 직접 작성 | `feature: hold_seat`처럼 기능으로 거르고, 로그마다 앱 버전과 트레이스 ID를 반환 | 좌석 선점과 결제 중 어디서, 어느 버전부터 오류가 났는지 구분 |
+| `get_trace` | 구간의 모든 속성을 반환 | DB 연결 대기, SQL 실행, 결제사 호출을 구분하는 데 필요한 속성 7개만 반환 | 내부 문제인지 결제사 문제인지 빠르게 구분 |
+| `list_deploys` | SQL을 직접 작성 | 서비스와 기간만 입력. `deployments` 테이블만 조회 | 예매 데이터에 접근하지 않고 배포 시각만 비교 |
+
+예를 들어 DB 연결 상태를 볼 때 범용 도구에서는 지표 이름과 조회 문법을 알아야 한다.
+
+```
+max(db_pool_in_use{service_name="ticket-api"})
+```
+
+이 키트에서는 이름만 지정한다. 실제 조회문은 `services.yml`에 있다.
+
+```
+get_metrics(service="ticket-api", metrics=["db_connections_in_use", "db_connections_max"])
+```
+
+결과에는 정상 범위와 근거 ID가 함께 온다. 아래는 일부를 줄인 것이고 값은 예시다.
+
+```json
+{
+  "evidence_id": "metric-a13c9f",
+  "metrics": [
+    {"name": "db_connections_in_use", "unit": "개", "normal": "0~5", "series": [{"average": 12.4, "max": {"value": 20}}]},
+    {"name": "db_connections_max", "unit": "개", "normal": "20", "series": [{"average": 20}]}
+  ]
+}
+```
+
 ### 근거 ID
 
 `list_services`를 제외한 도구는 호출할 때마다 결과에 근거 ID를 1개 붙인다. 예: `metric-a13c9f`, `log-7f3a2c`
