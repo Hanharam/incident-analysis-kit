@@ -62,6 +62,8 @@ Datadog Bits Investigation, HolmesGPT, Grafana MCP 같은 범용 분석 도구�
 | 대응 문서 | `runbooks/` → Bedrock KB | 과거 장애 사례와 서비스 설명을 올립니다 |
 | 분석 Skill | `create-analysis-skill` | 자주 나는 장애, 꼭 볼 지표, 보고서 독자와 양식을 답하면 그 서비스에 맞춘 분석 Skill을 만듭니다 |
 
+전제 조건은 지표, 로그, 트레이스를 OpenTelemetry로 Prometheus, Loki, Tempo에 모으는 것입니다. MCP 서버 이미지를 띄울 때 `PROMETHEUS_URL`, `LOKI_URL`, `TEMPO_URL`, `DATABASE_URL`을 그 서비스의 주소로 지정하고, 작성한 `services.yml`을 `/srv/services.yml`에 볼륨으로 덮어씁니다. 단계별 절차는 [최종 보고서](docs/장애분석키트_최종보고서.pdf)의 부록 A에 있습니다.
+
 MCP 도구, 근거 ID, Hook, 보고서 양식은 그대로 씁니다. 예매 API(`ticket-api`)와 `scenario.sh`는 키트를 검증하려고 만든 것이라 실제 서비스에 적용할 때는 필요하지 않습니다.
 
 ## 구성

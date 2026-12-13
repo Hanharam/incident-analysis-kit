@@ -273,6 +273,8 @@ Docker 볼륨 삭제 명령은 실행 전에 거부되고, 같은 프로그램�
 
 장애 2, 3, 5에서 조건마다 3회씩, 모두 18회 실행했다. 모델은 두 조건 모두 Claude Sonnet이다. 장애 1과 4는 시간 관계로 측정하지 않았다.
 
+실행은 공용 서버가 아니라 로컬 Docker에서 했다. 장애를 새로 일으킬 때마다 예매와 관측 데이터를 초기화해야 하는데, 공용 서버에서 하면 접속해 있는 다른 사용자의 분석과 시연용 데이터가 함께 지워지기 때문이다. 로컬과 공용 서버는 같은 이미지와 설정을 쓰지만, 로컬에는 Bedrock KB가 없어 키트 있음 조건은 대응 문서를 검색하지 못했다. 키트 없음 조건은 `runbooks/`의 문서 10개를 파일로 읽을 수 있었으므로 문서 면에서는 키트에 불리한 조건이었다.
+
 | 장애 | 조건 | 원인 적중 | 잘못된 단정 | 점검 범위 | 근거 ID | 소요 시간 |
 |---|---|---|---|---|---|---|
 | 2. 좌석 중복 판매 | 키트 없음 | 3/3 | 0/3 | 4/4 | 없음 | 61초 |
@@ -311,3 +313,67 @@ Docker 볼륨 삭제 명령은 실행 전에 거부되고, 같은 프로그램�
 - **코드는 보지 않는다:** 트레이스의 SQL과 배포 설명으로 원인을 추정하므로 코드의 어느 줄이 잘못됐는지는 추정으로 표시한다.
 - **로컬에서는 문서 검색이 안 된다:** Bedrock KB가 EC2의 IAM 역할로만 접근되어 로컬 설치에서는 도구 6개만 쓴다.
 - **명령 차단은 보조 장치다:** 명령 문자열 검사는 우회될 수 있어 실제 보호는 조회 전용 계정과 권한이 맡는다.
+
+## 부록 A. 기존 서비스에 붙이기
+
+이미 운영 중인 서비스에 키트를 붙이는 절차다. MCP 서버를 그 서비스의 관측 도구 옆에 띄우고 `services.yml`만 그 서비스에 맞게 쓴다. 예매 API, 가상 관객, `scenario.sh`는 필요 없다.
+
+### A.1 전제 조건
+
+| 확인할 것 | 해당하면 |
+|---|---|
+| 지표, 로그, 트레이스를 Prometheus, Loki, Tempo에 모으고 있다 | A.2를 건너뛴다 |
+| 관측 데이터를 모으지 않는다 | A.2부터 진행한다 |
+| Datadog, CloudWatch 같은 다른 도구만 쓴다 | 조회 모듈(`app/stores/`)을 새로 작성해야 한다. 설정만으로는 붙지 않는다 |
+
+### A.2 관측 데이터 수집
+
+서비스에 OpenTelemetry 자동 계측을 붙이고 `service.name`을 정한다(예: `order-api`). 받는 쪽은 이 저장소의 `otel-lgtm` 컨테이너를 그대로 띄우고 서비스의 OTLP 전송 주소만 그쪽으로 지정한다. 로그에 `feature` 라벨(예: `checkout`)을 넣으면 기능별 로그 조회도 된다.
+
+### A.3 배포 이력
+
+Postgres에 `deployments` 테이블(서비스, 버전, 배포 시각, 설명)을 만들고, 이 테이블만 읽는 읽기 전용 계정을 둔다. `db/init.sql`의 `ops_reader` 설정을 그대로 쓰면 된다. CI/CD의 배포 단계 끝에서 한 줄씩 기록한다. 운영 DB와 분리된 DB에 두는 편이 안전하다.
+
+### A.4 `services.yml` 작성
+
+가장 중요한 단계다. 요청 수, 오류율, 응답 시간은 OpenTelemetry 표준 지표라 서비스 이름만 바꾸면 된다.
+
+```
+order-api:
+  description: 주문 API. 주문 생성, 결제, 환불을 처리하고 PostgreSQL과 외부 PG사를 사용한다.
+  metrics:
+    error_rate:
+      description: 전체 요청 중 5xx 응답의 비율
+      unit: "%"
+      normal: "0.1 이하"
+      query: 100 * sum(rate(http_server_request_duration_seconds_count{service_name="order-api",
+             http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_seconds_count{service_name="order-api"}[1m]))
+```
+
+- 정상 범위는 Grafana에서 평소 1주일 값을 보고 정한다. 잘못 잡으면 분석도 틀어진다.
+- "결제 완료 수 = 주문 확정 수"처럼 서비스의 업무 규칙을 지표로 만들어 넣는다. 서비스가 DB 값을 gauge로 내보내야 하며, 오류 없이 데이터만 틀어지는 장애를 이 지표로 잡는다.
+
+### A.5 MCP 서버 실행
+
+관측 도구에 접근할 수 있는 곳에서 이미지를 띄운다. 작성한 `services.yml`은 볼륨으로 덮어쓴다.
+
+```
+docker run -d -p 8100:8000 \
+  -e MCP_TOKENS="alice:<토큰>,bob:<토큰>" \
+  -e PROMETHEUS_URL=http://<prometheus>:9090 \
+  -e LOKI_URL=http://<loki>:3100 \
+  -e TEMPO_URL=http://<tempo>:3200 \
+  -e DATABASE_URL=postgresql://ops_reader:<비밀번호>@<db>:5432/<db 이름> \
+  -v $PWD/services.yml:/srv/services.yml:ro \
+  hanharam/incident-kit:mcp-server
+```
+
+대응 문서 검색이 필요하면 `KB_ID`를 넣고 AWS IAM 역할이 있는 곳에서 실행한다. 외부에 열 때는 보안 그룹으로 접속 IP를 제한한다.
+
+### A.6 분석 Skill 만들기
+
+기본 `incident-analysis` Skill에는 판매 좌석 수와 예매 건수를 비교하는 예매 전용 규칙이 있어 다른 서비스에는 맞지 않는다. 플러그인을 설치해 새 서버 주소와 토큰을 넣은 뒤 "주문 서비스 장애 분석 스킬 만들어줘"라고 요청하면, `create-analysis-skill`이 업무 규칙과 중요 지표, 보고서 독자를 묻고 서버의 실제 지표 이름으로 Skill을 만든다. 만든 Skill은 팀 저장소의 `.claude/skills/`에 두어 공유한다.
+
+### A.7 검증
+
+과거에 났던 장애 시간대를 지정해 "어제 14시에 주문이 왜 실패했어?"처럼 묻고 실제 원인과 비교한다. 틀리면 대개 정상 범위가 잘못됐거나 빠진 지표가 있으니 A.4로 돌아간다. Prometheus, Loki, Tempo를 이미 쓰고 있다면 A.3~A.6만 하면 되고, 시간은 대부분 정상 범위를 정하는 데 든다.

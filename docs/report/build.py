@@ -19,6 +19,7 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CSS = """
 @page { size: A4; margin: 20mm 20mm 20mm 20mm; }
 * { box-sizing: border-box; }
+html, body { background: #fff; color-scheme: light; }
 body { font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 9.8pt;
        line-height: 1.75; color: #1a1a1a; margin: 0; word-break: keep-all; }
 h1 { font-size: 19pt; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }
@@ -36,7 +37,7 @@ td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 0.5
 tr:last-child td { border-bottom: none; }
 code { font-family: "SF Mono", Menlo, monospace; font-size: 0.88em; color: #333; }
 pre { font-family: "SF Mono", Menlo, monospace; font-size: 7.6pt; line-height: 1.55; color: #222;
-      background: #fafafa; border: 1px solid #e2e2e2; padding: 12px 14px; margin: 0;
+      background: #fff; border: 1px solid #e2e2e2; padding: 12px 14px; margin: 0;
       white-space: pre-wrap; text-align: left; }
 figure { margin: 12px 0 16px; break-inside: avoid; }
 figure img { width: 100%; border: 1px solid #e2e2e2; }
@@ -54,7 +55,7 @@ ARCH = """<figure><svg viewBox="0 0 760 360" width="100%" xmlns="http://www.w3.o
 <rect x="10" y="100" width="170" height="120" rx="4"/><rect x="230" y="110" width="150" height="100" rx="4"/>
 <rect x="430" y="45" width="160" height="88" rx="4"/><rect x="430" y="165" width="160" height="88" rx="4"/>
 <rect x="430" y="292" width="160" height="58" rx="4"/></g>
-<rect x="625" y="105" width="115" height="88" rx="4" fill="#f4f4f4" stroke="#1a1a1a" stroke-dasharray="3 3"/>
+<rect x="625" y="105" width="115" height="88" rx="4" fill="#fff" stroke="#1a1a1a" stroke-dasharray="3 3"/>
 <g font-size="10.5" text-anchor="middle">
 <text x="95" y="124" font-size="12.5" font-weight="bold">Claude Code</text>
 <text x="95" y="146">+ incident-kit 플러그인</text><text x="95" y="166">Skill: 조사 순서, 보고서</text>
@@ -159,7 +160,7 @@ BLOCKS = {
 def build(source: str, output: str) -> None:
     text = (HERE / source).read_text(encoding="utf-8")
     title = text.splitlines()[0].lstrip("# ").strip()
-    body = markdown.markdown(text, extensions=["tables"])
+    body = markdown.markdown(text, extensions=["tables", "fenced_code"])
     body = re.sub(r"<!-- (\S+) -->", lambda m: BLOCKS[m.group(1)], body)
     html = HERE / source.replace(".md", ".html")
     html.write_text(
