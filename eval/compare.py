@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
@@ -137,16 +138,20 @@ def main() -> None:
     parser.add_argument("scenario", choices=scenarios)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--model", default="sonnet", help="두 조건에 같은 모델을 쓴다")
+    parser.add_argument("--parallel", type=int, default=6, help="동시에 실행할 claude 수. 1이면 차례로 실행")
     args = parser.parse_args()
 
     call_tool("list_services", {})  # 연결되지 않으면 시작하기 전에 멈춘다
     output = RESULTS / f"{datetime.now():%Y%m%d-%H%M%S}-{args.scenario}"
     output.mkdir(parents=True)
     table = RESULTS / "results.csv"
-    for attempt in range(1, args.repeat + 1):
-        for with_kit in (False, True):
-            question = scenarios[args.scenario]["question"]
-            row = run(args.scenario, question, with_kit, attempt, args.model, output)
+    question = scenarios[args.scenario]["question"]
+    jobs = [(with_kit, attempt) for attempt in range(1, args.repeat + 1) for with_kit in (False, True)]
+    # 같은 장애 상태를 보도록 모든 실행을 동시에 시작한다
+    with ThreadPoolExecutor(max_workers=args.parallel) as pool:
+        futures = [pool.submit(run, args.scenario, question, k, a, args.model, output) for k, a in jobs]
+        for future in as_completed(futures):
+            row = future.result()
             is_new = not table.exists()
             with table.open("a", encoding="utf-8-sig" if is_new else "utf-8", newline="") as file:
                 writer = csv.DictWriter(file, COLUMNS)

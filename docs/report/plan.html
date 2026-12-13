@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>장애 분석 키트 프로젝트 계획서</title><style>
+@page { size: A4; margin: 20mm 20mm 20mm 20mm; }
+* { box-sizing: border-box; }
+body { font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 9.8pt;
+       line-height: 1.75; color: #1a1a1a; margin: 0; word-break: keep-all; }
+h1 { font-size: 19pt; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }
+h1 + p { color: #666; font-size: 9pt; margin: 0 0 26px; padding-bottom: 14px; border-bottom: 1px solid #1a1a1a; }
+h2 { font-size: 13pt; font-weight: 700; margin: 30px 0 10px; break-after: avoid; }
+h3 { font-size: 10.6pt; font-weight: 700; margin: 20px 0 6px; break-after: avoid; }
+p { margin: 6px 0 8px; }
+ul { margin: 6px 0 10px; padding-left: 18px; }
+li { margin: 3px 0; }
+strong { font-weight: 700; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 8.9pt; line-height: 1.55;
+        break-inside: avoid; border-top: 1.2px solid #1a1a1a; border-bottom: 1.2px solid #1a1a1a; }
+th { text-align: left; font-weight: 700; padding: 7px 8px; border-bottom: 0.8px solid #1a1a1a; }
+td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 0.5px solid #d9d9d9; }
+tr:last-child td { border-bottom: none; }
+code { font-family: "SF Mono", Menlo, monospace; font-size: 0.88em; color: #333; }
+pre { font-family: "SF Mono", Menlo, monospace; font-size: 7.6pt; line-height: 1.55; color: #222;
+      background: #fafafa; border: 1px solid #e2e2e2; padding: 12px 14px; margin: 0;
+      white-space: pre-wrap; text-align: left; }
+figure { margin: 12px 0 16px; break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #e2e2e2; }
+figcaption { color: #666; font-size: 8.5pt; margin-top: 6px; text-align: center; }
+.note { border-left: 2px solid #999; padding: 4px 10px; color: #666; font-size: 9pt; margin: 8px 0; }
+</style></head><body>
+<h1>장애 분석 키트 프로젝트 계획서</h1>
+<p>작성자: 한하람 | 작성일: 2026년 12월 12일</p>
+<h2>1. 개요</h2>
+<p>본 프로젝트는 서비스 장애의 원인을 찾아 보고서로 정리하는 작업을 자동화한다. 사용자가 Claude Code에 "예매가 왜 안 돼?"라고 질문하면 로그, 지표, 트레이스, 배포 이력을 조회하고, 확인한 근거와 권장 조치를 담은 보고서를 작성한다.</p>
+<ul>
+<li><strong>대상 사용자:</strong> 운영 경험이 적은 개발자. 장애가 나면 무엇부터 확인할지 판단하기 어려움</li>
+<li><strong>해결할 문제:</strong> 여러 도구에 흩어진 운영 데이터를 일일이 비교해야 하고 일부만 보면 원인을 잘못 판단할 위험</li>
+<li><strong>수행 범위:</strong> 조회, 원인 분석, 보고서 작성. 롤백이나 설정 변경은 사람이 보고서를 검토한 뒤 직접 수행</li>
+<li><strong>실행 환경:</strong> 여러 사용자가 함께 쓰는 EC2 서버와 AWS Bedrock Knowledge Base(KB). 같은 구성을 개인 컴퓨터에도 설치할 수 있으나 문서 검색은 EC2에서만 가능</li>
+</ul>
+<h2>2. 기존 도구와의 차별점</h2>
+<p>장애 원인을 분석하는 범용 도구는 이미 있다(Datadog Bits Investigation, HolmesGPT, Grafana MCP 등). 이 키트는 이들보다 많은 기능을 제공하려 하지 않는다. 범위를 예매 서비스 하나로 좁히고 도구를 그 서비스에 맞췄다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>범용 도구</th>
+<th>본 키트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>대상</td>
+<td>여러 종류의 인프라와 서비스</td>
+<td>티켓 예매 서비스 하나</td>
+</tr>
+<tr>
+<td>점검 기준</td>
+<td>어느 서비스에나 적용할 수 있는 일반 기준</td>
+<td>예매 서비스의 정상 범위와 업무 규칙. 예: 판매 좌석 수와 예매 건수의 일치 여부</td>
+</tr>
+<tr>
+<td>조회 방법</td>
+<td>조회문을 작성해 폭넓게 조회</td>
+<td>미리 정한 도구 7개와 지표만 조회</td>
+</tr>
+<tr>
+<td>변경 작업</td>
+<td>설정에 따라 변경 기능도 사용 가능</td>
+<td>변경 기능 없음</td>
+</tr>
+<tr>
+<td>결과물</td>
+<td>도구마다 다른 형식의 분석 결과</td>
+<td>경험이 적은 개발자를 위한 여섯 항목 보고서. 근거 누락을 자동 검사</td>
+</tr>
+</tbody>
+</table>
+<p>범위를 좁히면 확인할 지표와 순서가 분명해져, 운영 경험이 적은 사람도 같은 절차로 분석할 수 있다. 예매 서비스의 규칙을 알아야 찾아내는 이상도 점검한다. 오류 없이 좌석이 중복 판매되는 경우가 그렇다.</p>
+<p>대신 적용 대상은 좁다. 다른 서비스에 쓰려면 지표, 정상 범위, 과거 장애 사례를 그 서비스에 맞게 바꿔야 한다. 맞춤 구성의 효과는 7장의 전후 비교로 확인한다.</p>
+<h2>3. 시스템 구성</h2>
+<p>판단은 Claude Code가 맡고 MCP 서버는 운영 데이터를 조회할 수 있게 연결만 한다.</p>
+<figure><svg viewBox="0 0 760 360" width="100%" xmlns="http://www.w3.org/2000/svg"
+ font-family="Apple SD Gothic Neo, sans-serif" fill="#1a1a1a">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<g fill="none" stroke="#bbb"><rect x="205" y="12" width="545" height="262" rx="4" stroke-dasharray="4 4"/></g>
+<text x="217" y="32" font-size="11" fill="#666">EC2 또는 개인 컴퓨터 · Docker Compose</text>
+<g fill="#fff" stroke="#1a1a1a" stroke-width="1">
+<rect x="10" y="100" width="170" height="120" rx="4"/><rect x="230" y="110" width="150" height="100" rx="4"/>
+<rect x="430" y="45" width="160" height="88" rx="4"/><rect x="430" y="165" width="160" height="88" rx="4"/>
+<rect x="430" y="292" width="160" height="58" rx="4"/></g>
+<rect x="625" y="105" width="115" height="88" rx="4" fill="#f4f4f4" stroke="#1a1a1a" stroke-dasharray="3 3"/>
+<g font-size="10.5" text-anchor="middle">
+<text x="95" y="124" font-size="12.5" font-weight="bold">Claude Code</text>
+<text x="95" y="146">+ incident-kit 플러그인</text><text x="95" y="166">Skill: 조사 순서, 보고서</text>
+<text x="95" y="184">Hook: 변경 차단, 근거 검사</text><text x="95" y="202">원인 판단</text>
+<text x="305" y="136" font-size="12.5" font-weight="bold">MCP 서버</text>
+<text x="305" y="158">조회 도구 7개</text><text x="305" y="176">응답 형식 통일, 근거 ID</text>
+<text x="305" y="194">사용자별 토큰 검사</text>
+<text x="510" y="69" font-size="12" font-weight="bold">관측 데이터 (otel-lgtm)</text>
+<text x="510" y="90">Prometheus: 지표</text><text x="510" y="106">Loki: 로그 · Tempo: 트레이스</text>
+<text x="510" y="122">Grafana: 사람이 보는 화면</text>
+<text x="510" y="189" font-size="12" font-weight="bold">PostgreSQL</text>
+<text x="510" y="210">좌석, 예매, 결제</text><text x="510" y="226">배포 이력</text>
+<text x="510" y="242">MCP는 배포 이력만 읽음</text>
+<text x="682" y="131" font-size="12" font-weight="bold">예매 API</text>
+<text x="682" y="152">ticket-api</text><text x="682" y="168">+ 가상 관객</text><text x="682" y="184">예시 서비스</text>
+<text x="510" y="316" font-size="12" font-weight="bold">Bedrock KB</text><text x="510" y="336">대응 문서 10개</text>
+</g>
+<g stroke="#444" marker-end="url(#a)">
+<line x1="180" y1="160" x2="228" y2="160"/><line x1="380" y1="140" x2="428" y2="100"/>
+<line x1="380" y1="180" x2="428" y2="205"/><line x1="360" y1="210" x2="440" y2="290"/>
+<line x1="625" y1="130" x2="592" y2="105"/><line x1="625" y1="170" x2="592" y2="200"/></g>
+<g font-size="9" fill="#666"><text x="204" y="152" text-anchor="middle">HTTP</text>
+<text x="395" y="262" text-anchor="end">EC2 IAM 역할</text>
+<text x="625" y="100">OTLP</text><text x="625" y="212">SQL</text></g>
+</svg><figcaption>그림 1. 전체 구성도</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+<th>구성 요소</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MCP 서버</td>
+<td>로그, 지표, 트레이스, 배포 이력, 대응 문서를 조회하는 도구 7개 제공</td>
+</tr>
+<tr>
+<td>Skill</td>
+<td>조사 순서와 보고서 양식을 정해 매번 같은 절차로 분석</td>
+</tr>
+<tr>
+<td>Hook</td>
+<td>삭제·변경 명령 차단, 근거가 빠진 보고서 보완 요구</td>
+</tr>
+<tr>
+<td>KB</td>
+<td>과거 장애 사례와 서비스 설명 10개 검색</td>
+</tr>
+<tr>
+<td>예매 API</td>
+<td>분석할 장애를 실제로 일으키는 검증용 서비스</td>
+</tr>
+</tbody>
+</table>
+<p>설치 방식은 두 가지이고 코드는 같다. KB에는 EC2에 연결된 IAM 역할로만 접근하므로 로컬 설치에서는 문서 검색을 제외한 도구 6개를 쓴다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>공용 서버 연결</th>
+<th>로컬 설치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>서버 위치</td>
+<td>EC2 1대</td>
+<td>개인 컴퓨터의 Docker</td>
+</tr>
+<tr>
+<td>필요한 것</td>
+<td>Claude Code, 접속 토큰</td>
+<td>Claude Code, Docker</td>
+</tr>
+<tr>
+<td>문서 검색</td>
+<td>Bedrock KB</td>
+<td>사용 불가</td>
+</tr>
+<tr>
+<td>용도</td>
+<td>공동 사용, 시연, 전후 비교</td>
+<td>개발, 다른 학생의 설치 시험</td>
+</tr>
+</tbody>
+</table>
+<h2>4. 주요 기능</h2>
+<h3>4.1 운영 데이터 통합 점검</h3>
+<p>장애를 분석할 때는 네 가지 데이터를 모두 살핀다. 이상이 없는 항목도 보고서에 기록한다.</p>
+<table>
+<thead>
+<tr>
+<th>데이터</th>
+<th>확인 내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>지표</td>
+<td>장애 시작 시각, 에러율, 응답 시간, DB 연결 수 등의 변화</td>
+</tr>
+<tr>
+<td>로그</td>
+<td>발생한 오류의 종류와 내용</td>
+</tr>
+<tr>
+<td>트레이스</td>
+<td>요청이 거친 구간 중 지연이나 오류가 발생한 곳</td>
+</tr>
+<tr>
+<td>배포 이력</td>
+<td>장애 시점과 겹치는 변경 사항</td>
+</tr>
+</tbody>
+</table>
+<h3>4.2 예매 서비스에 맞춘 조회 도구</h3>
+<p>기존 MCP를 고쳐 쓰는 대신 예매 서비스의 장애 분석에 필요한 조회만 골라 직접 만들었다. 범용 조회 도구와 달라지는 점을 표로 정리했다.</p>
+<table>
+<thead>
+<tr>
+<th>확인할 내용</th>
+<th>범용 조회 도구</th>
+<th>본 키트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DB 연결 수</td>
+<td>지표 조회문(PromQL)을 직접 작성</td>
+<td>지표 이름만 지정하면 정상 범위(0~5개)를 함께 반환해 이상 여부를 바로 비교</td>
+</tr>
+<tr>
+<td>좌석 중복 판매</td>
+<td>요청 수, 오류율 등 일반 지표 중심</td>
+<td>판매 좌석 수와 결제된 예매 건수 제공, 두 값이 같아야 정상임을 명시</td>
+</tr>
+<tr>
+<td>좌석 선점 거절</td>
+<td>응답 코드 409를 4xx 오류로 집계</td>
+<td>이미 선점된 좌석을 요청한 정상 거절임을 명시해 장애 오인 방지</td>
+</tr>
+<tr>
+<td>오류 로그</td>
+<td>로그 조회문(LogQL)을 직접 작성</td>
+<td>좌석 선점, 결제 등 기능별 조회, 앱 버전과 트레이스 ID 함께 반환</td>
+</tr>
+<tr>
+<td>지연 구간</td>
+<td>구간의 모든 속성을 반환</td>
+<td>DB 연결 대기, SQL 실행, 결제사 호출을 구분하는 데 필요한 속성 7개만 반환</td>
+</tr>
+<tr>
+<td>배포 이력</td>
+<td>SQL을 직접 작성</td>
+<td>서비스와 기간만 입력, 예매 데이터 접근 없음</td>
+</tr>
+</tbody>
+</table>
+<p>예를 들어 DB 연결 수를 볼 때 범용 도구에서는 <code>max(db_pool_in_use{service_name="ticket-api"})</code>라는 조회문을 작성해야 하지만 이 키트에서는 <code>db_connections_in_use</code>라는 이름만 지정한다.</p>
+<h3>4.3 근거 기반 조치 보고서</h3>
+<p>모든 조회 결과에 근거 ID를 부여하고, 보고서의 주장을 해당 ID와 연결한다. 원인의 확신 정도는 '확인됨', '유력함', '근거 부족'으로 구분한다. 보고서는 장애 요약, 점검 결과, 원인, 즉시 조치, 조치 후 확인 방법, 재발 방지 대책의 여섯 항목으로 구성한다.</p>
+<h3>4.4 조회 전용 보호</h3>
+<ul>
+<li><strong>데이터베이스:</strong> 배포 이력 조회만 허용한 전용 계정 사용</li>
+<li><strong>KB:</strong> 액세스 키 없이 EC2의 IAM 역할로 접근, MCP 서버에는 검색 기능만 구현</li>
+<li><strong>관측 데이터:</strong> 외부 포트 비공개, MCP 서버에는 조회 기능만 구현</li>
+<li><strong>접근 통제:</strong> 공용 서버는 SSH 터널이나 HTTPS로만 접속, 사용자별로 발급한 토큰을 요청마다 검사</li>
+</ul>
+<h2>5. 장애 시나리오</h2>
+<p>원인이 서로 다른 장애 다섯 가지를 실제로 일으켜 검증한다. 무관한 배포나 경고를 함께 배치해 한 종류의 데이터만으로는 원인을 확정하기 어렵게 한다.</p>
+<table>
+<thead>
+<tr>
+<th>장애</th>
+<th>핵심 단서</th>
+<th>기대하는 분석 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DB 연결 누수</td>
+<td>배포 후 요청 수는 같지만 사용 중인 DB 연결이 계속 증가</td>
+<td>배포가 원인이며 이전 버전으로 되돌리기 권고</td>
+</tr>
+<tr>
+<td>좌석 중복 판매</td>
+<td>오류 없이 예매 건수가 판매 좌석 수를 초과</td>
+<td>배포 이후 중복 발생, 초과 건수 보고</td>
+</tr>
+<tr>
+<td>결제사 지연</td>
+<td>트레이스에서 결제사 호출 구간만 지연</td>
+<td>결제사가 원인이며 직전 배포와 무관</td>
+</tr>
+<tr>
+<td>트래픽 폭주</td>
+<td>요청이 급증한 뒤 DB 연결이 가득 참</td>
+<td>처리 용량 초과, 요청 제한이나 대기열 권고</td>
+</tr>
+<tr>
+<td>결제 키 만료</td>
+<td>결제 요청만 인증 오류로 실패</td>
+<td>키 만료, 키 교체 권고</td>
+</tr>
+</tbody>
+</table>
+<h2>6. 추진 단계</h2>
+<p>장애 한 가지로 전체 흐름을 완성한 뒤 다섯 가지로 확대한다. 개발은 로컬에서 하고, KB가 필요한 확인은 3단계부터 EC2에서 한다. 2026년 12월 12일 기준 1, 2단계를 마쳤고 3단계를 진행 중이다.</p>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>수행 내용</th>
+<th>완료 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>예매 API와 관측 환경 구축</td>
+<td>첫 번째 장애의 지표, 로그, 트레이스 확인</td>
+</tr>
+<tr>
+<td>2</td>
+<td>MCP 서버 구현</td>
+<td>Claude Code에서 네 가지 데이터 조회</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Skill 작성, 기존 KB에 문서 3개 연결</td>
+<td>KB 문서를 근거로 쓴 첫 번째 장애의 보고서 생성</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Hook 구현</td>
+<td>삭제 명령과 근거가 빠진 보고서 차단</td>
+</tr>
+<tr>
+<td>5a</td>
+<td>장애 두 가지 추가, 사전 비교</td>
+<td>키트 유무에 따른 결과 차이 확인</td>
+</tr>
+<tr>
+<td>5b</td>
+<td>나머지 장애 두 가지 추가</td>
+<td>모든 장애의 증상이 2분 안에 발생</td>
+</tr>
+<tr>
+<td>6</td>
+<td>KB 문서를 10개로 확충</td>
+<td>질문 5개에서 관련 문서 검색</td>
+</tr>
+<tr>
+<td>7</td>
+<td>비교 검증과 설치 시험</td>
+<td>비교표 완성, 다른 학생의 로컬 설치 성공</td>
+</tr>
+<tr>
+<td>8</td>
+<td>공용 서버 공개(HTTPS, 사용자별 토큰)</td>
+<td>2명이 동시에 접속해 분석</td>
+</tr>
+</tbody>
+</table>
+<h2>7. 검증 방법과 완료 기준</h2>
+<p>같은 장애와 질문으로 키트를 쓸 때와 쓰지 않을 때를 비교한다. 두 조건 모두 같은 데이터에 접근하게 하고, 장애마다 3회씩 조건별로 총 15회 실행한다. 원인 적중 여부, 점검한 데이터의 범위, 근거의 정확성, 잘못된 단정 횟수를 평가한다.</p>
+<p>다음 조건을 모두 충족하면 완료로 판단한다.</p>
+<ul>
+<li>장애 다섯 가지를 각각 명령 하나로 재현할 수 있다.</li>
+<li>질문 하나로 데이터 점검, 문서 검색, 보고서 작성이 이어진다.</li>
+<li>키트로는 DB와 KB의 데이터를 수정하거나 삭제할 수 없다.</li>
+<li>다른 학생이 설치 문서만 보고 로컬 설치에 성공하고, 문서 검색을 제외한 도구 6개로 분석할 수 있다.</li>
+<li>2명 이상이 각자의 Claude Code에서 EC2의 MCP 서버에 접속해 분석할 수 있다.</li>
+<li>키트 사용 전후의 원인 적중 결과를 비교한 표가 있다.</li>
+</ul>
+<h2>8. 예상 위험과 대응</h2>
+<table>
+<thead>
+<tr>
+<th>위험</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>키트 없이도 원인을 쉽게 찾아 효과가 드러나지 않음</td>
+<td>장애 세 가지를 만든 시점에 먼저 비교하고 난이도 조정</td>
+</tr>
+<tr>
+<td>컴퓨터 성능에 따라 장애 양상이 달라짐</td>
+<td>DB 연결 수와 처리 용량을 고정하고 증상 발생 여부를 자동 확인</td>
+</tr>
+<tr>
+<td>공용 서버에 접속할 수 없음</td>
+<td>로컬 설치로 문서 검색을 제외한 기능 실행</td>
+</tr>
+<tr>
+<td>컨테이너에서 EC2의 IAM 역할을 쓰지 못함</td>
+<td>설치할 때 메타데이터 접근을 확인하고 막혀 있으면 응답 홉 제한을 2로 변경</td>
+</tr>
+</tbody>
+</table>
+</body></html>
