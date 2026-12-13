@@ -176,7 +176,7 @@ Docker 없이 플러그인만 설치하면 된다. 시연용 서버 정보는 �
 
 | 항목 | 값 |
 |---|---|
-| 서버 주소 | `http://3.87.89.130:8100/mcp` |
+| 서버 주소 | `http://54.235.19.42:8100/mcp` |
 | 토큰 | `03b53f70673c6d90f85356e99d5dc187593c706bab376f4c` |
 | 플러그인 저장소 | `github.com/Hanharam/incident-kit-plugin` |
 | 소스 저장소 | `github.com/Hanharam/incident-analysis-kit` |
