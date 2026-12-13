@@ -49,6 +49,10 @@ nav.toc > ol > li { margin: 5px 0 0; font-weight: 700; }
 nav.toc ol ol { padding-left: 16px; font-size: 8.9pt; line-height: 1.4; }
 nav.toc ol ol li { margin: 0; font-weight: 400; }
 nav.toc a { color: inherit; text-decoration: none; }
+.ab { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ab pre { height: 100%; font-size: 7.2pt; }
+.ab-h { font-weight: 700; font-size: 8.5pt; text-align: center; padding: 3px 0; background: #f2f2f2;
+        border: 1px solid #e2e2e2; border-bottom: none; }
 .note { border-left: 2px solid #999; padding: 4px 10px; color: #666; font-size: 9pt; margin: 8px 0; }
 """
 
@@ -137,7 +141,7 @@ v1.5.0에서 좌석 선점이 "빈 좌석인지 확인"과 "선점으로 변경"
 - 두 수의 차이가 0보다 커지면 바로 알림
 
 저장 경로: reports/2026-12-13-1404-좌석-중복판매.md</pre>
-<figcaption>그림 3. 공용 서버(EC2)에서 키트가 작성한 실제 보고서 (Claude Code 화면)</figcaption></figure>"""
+<figcaption>그림 3. 공용 서버(EC2)에서 키트가 작성한 실제 보고서 (출력 원문을 지면에 맞게 줄여 옮김)</figcaption></figure>"""
 
 HOOK = """<figure><pre>$ 명령 실행 전 검사 (block_destructive.py)
 입력: docker volume rm incident-kit_postgres-data
@@ -155,12 +159,123 @@ $ 답변을 마칠 때 근거 검사 (check_evidence.py)
       - 근거 ID가 없는 점검 항목: 트레이스</pre>
 <figcaption>그림 4. 두 Hook에 실제 입력을 넣었을 때의 출력</figcaption></figure>"""
 
+KB = """<figure><pre>search_runbook(query="동시에 들어온 요청이 같은 대상을 중복으로 처리함, 배포 후 오류 없이 중복 발생")
+
+{ "evidence_id": "doc-f31ce3", "count": 2,
+  "results": [
+    { "document": "incident-2025-11-coupon-duplicate.md", "score": 0.45,
+      "excerpt": "# 과거 장애 사례: 쿠폰 중복 발급 (2025년 11월)
+        선착순 1,000장 쿠폰이 1,037장 발급됐다. 오류 응답과 오류 로그가 하나도 없어서
+        다음 날 정산에서야 발견했다.
+        - 트레이스에서 남은 수량을 확인하는 SQL과 줄이는 SQL이 따로 실행되고 있었다.
+        | 확인과 변경을 SQL 하나로 합침 | 재발하지 않음 | 배포가 필요하다 |
+        | 중복 발급분 보상 | 고객 문의 해소 | 대상자를 잘못 고르지 않도록 기록을 먼저 보존해야 한다 |
+        두 수의 차이가 더 늘지 않는지 30분 동안 확인했다. 차이가 0으로 돌아오는 것은
+        중복 건을 정리한 뒤다. ..." },
+    { "document": "incident-2025-12-sms-provider-delay.md", "score": 0.42,
+      "excerpt": "# 과거 장애 사례: 문자 발송 업체 지연 (2025년 12월) ..." } ] }</pre>
+<figcaption>그림 5. 공용 서버에서 search_runbook을 호출한 실제 결과 (발췌는 줄임)</figcaption></figure>"""
+
+SKILL = """<figure><pre>---
+name: payment-incident
+description: ticket-api 결제 기능의 장애만 incident-kit 도구로 조사하고, 팀장이 결제사에 연락할지
+  정할 수 있게 짧은 보고서를 쓴다. 결제가 실패하거나 느리거나, 판매 좌석 수와 결제된 예매 건수가
+  맞지 않을 때 실행한다. 예를 들면 "결제가 자꾸 실패해", "결제가 느려졌는데 결제사 문제야?" ...
+  좌석 조회나 좌석 선점처럼 결제가 아닌 기능의 장애, 지표 값이나 배포 목록만 조회하는 질문에는
+  사용하지 않는다.
+---
+# 결제 장애 분석
+팀장이 읽고 결제사에 연락할지 정하는 보고서를 쓴다. 원인이 결제사 쪽인지 우리 쪽(ticket-api, DB,
+배포)인지 가르는 데 집중한다.
+
+## 조사 순서
+### 1. 결제사 응답 시간과 업무 규칙
+2. 결제사 응답 시간을 먼저 본다: get_metrics로 payment_latency_p50, payment_latency_p95,
+   payment_rate_by_outcome을 조회한다. ... 정상: p50 0.1~0.15초, p95 0.3초 이하
+3. 판매 좌석 수와 결제된 예매 건수를 항상 비교한다: seats_sold와 reservations_paid가 같아야 한다.
+   오류가 없어도 차이가 있으면 장애로 보고, 차이가 처음 생긴 시각과 차이 크기를 적는다.
+...
+### 5. 보고서
+# 장애 분석 보고서
+**결제사 연락: [필요 / 불필요 / 판단 보류]** — [이유 한 문장. 비개발자도 알 수 있는 말로]
+- 결제사 응답: p50 [값], p95 [값], 실패 [응답 코드별 값] (정상 p95 0.3초 이하) [metric-...]
+- 판매 좌석 수 vs 결제된 예매 건수: [값] vs [값], 차이 [n] [metric-...]
+- 원인: [한 문장] (확신 정도: [확인됨 / 유력함 / 근거 부족])
+- 결제사에 전달할 내용: [시각, 응답 코드, 응답 시간, trace ID. 연락 불필요면 "해당 없음"]
+- 우리 쪽 권고 조치: [할 일, 참고 문서 doc-... 또는 "맞는 문서 없음"]
+## 점검 결과
+| 데이터 | 상태 | 확인한 내용 | 근거 |   (지표, 로그, 트레이스, 배포)</pre>
+<figcaption>그림 6. create-analysis-skill이 작성한 payment-incident Skill (발췌)</figcaption></figure>"""
+
+AB = """<figure><div class="ab"><div><div class="ab-h">키트 없음</div><pre>맞습니다. 결제된 예매가 판매 좌석보다 많고,
+같은 좌석이 두 번 팔리는 중복 예매가 지금도
+생기고 있습니다. v1.4.0으로 바로 되돌리는
+것을 권합니다.
+
+현황 (12/13 14:25:29 KST)
+- 판매 좌석은 453석인데 결제된 예매는
+  467건으로, 14건 차이가 납니다.
+- 14:23:20까지는 차이가 0이었고, 그 직후부터
+  벌어졌습니다.
+
+원인: v1.5.0 배포 (14:23:17,
+"좌석 선점 코드 구조 정리")
+트레이스에서 선점 처리의 SQL이 바뀐 것을
+확인했습니다.
+| v1.4.0 | UPDATE ... WHERE id=?
+           AND status='available' |
+| v1.5.0 | SELECT status … 후
+           UPDATE ... WHERE id=? (조건 없음) |
+
+두 번 선점된 좌석 (14:25:04 요청분까지 12석)
+386, 389, 406, 412, 430, 437, 462, 476, ...
+
+권장 조치
+1. v1.4.0으로 되돌리기 ...
+3. 중복 예매 정리 ...
+
+※ 답변 전체에 근거 ID와 제외한 가설이 없음</pre></div>
+<div><div class="ab-h">키트 있음</div><pre># 장애 분석 보고서
+## 1. 장애 요약
+- 시작 시각: 14:23:30, 좌석 237석과 예매
+  238건으로 처음 어긋남 (metric-487b92)
+## 2. 점검 결과
+| 지표 | 이상 | 14:23:20까지 일치했고 이후
+  차이가 1건에서 11건으로 늘어남. 오류율, DB
+  연결, 결제사 응답은 정상
+  | metric-487b92, metric-563324, metric-66904f
+| 로그 | 정상 | 14:20 이후 ERROR 0건
+  | log-9de2c4, log-36fabe
+| 트레이스 | 이상 | 배포 후 "상태를 읽고, 조건
+  없이 변경"하는 방식으로 바뀜
+  | trace-e3935d, trace-8f0bec
+| 배포 | 이상 | 14:23:17 v1.5.0 | deploy-3cec8e
+## 3. 원인 (확신 정도: 확인됨)
+제외한 가설
+- 결제사 문제: 결제사 호출은 모두 200이고
+  응답 시간도 정상 (metric-66904f, metric-563324)
+- DB 연결 부족이나 처리 실패: 연결 대기와
+  ERROR 로그가 없음 (metric-563324, log-9de2c4)
+- 요청 증가: 약 12 req/s로 일정했고 배포
+  전까지 두 수치가 일치 (metric-563324)
+## 4. 즉시 조치 (권고)
+1. ticket-api를 v1.4.0으로 되돌리세요.
+   예상 부작용: 재시작 중 요청이 잠시 실패 ...
+## 5. 조치 후 확인
+- reservations_paid − seats_sold: 현재 11 →
+  더 늘지 않아야 하고, 정리하면 0
+## 6. 재발 방지 ...</pre></div></div>
+<figcaption>그림 7. 장애 2, 같은 질문에 대한 두 조건의 실제 답변 (eval/answers의 2-plain-1, 2-kit-1에서 줄여 발췌)</figcaption></figure>"""
+
 BLOCKS = {
     "FIG:arch": ARCH,
     "FIG:json": JSON,
     "FIG:grafana": GRAFANA,
     "FIG:report": REPORT,
     "FIG:hook": HOOK,
+    "FIG:kb": KB,
+    "FIG:skill": SKILL,
+    "FIG:ab": AB,
 }
 
 
