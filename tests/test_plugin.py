@@ -5,6 +5,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -39,3 +40,32 @@ def test_plugin_has_no_secrets_or_reproduction_files():
     manifest = json.loads((plugin / ".claude-plugin/plugin.json").read_text())
     assert manifest["userConfig"]["token"]["sensitive"] is True
     assert {p.name for p in plugin.iterdir()} <= {".claude-plugin", "skills", "hooks", "README.md"}
+
+
+def _frontmatter(path: Path) -> dict[str, str]:
+    head = path.read_text().split("---")[1]
+    return dict(line.split(": ", 1) for line in head.strip().splitlines())
+
+
+@pytest.mark.parametrize("skill", ["incident-analysis", "create-analysis-skill"])
+def test_skill_frontmatter_and_links(skill):
+    folder = ROOT / "plugin/skills" / skill
+    meta = _frontmatter(folder / "SKILL.md")
+    assert meta["name"] == skill
+    assert len(meta["description"]) <= 1024
+    for link in re.findall(r"\]\(([^)#]+\.md)\)", (folder / "SKILL.md").read_text()):
+        assert (folder / link).is_file(), link
+    assert (ROOT / ".claude/skills" / skill / "SKILL.md").is_file()
+
+
+def test_skill_template_passes_evidence_check():
+    """만든 Skill의 보고서도 근거 검사 Hook이 보고서로 알아보고 네 가지 근거를 검사해야 한다."""
+    sys.path.insert(0, str(ROOT / "plugin/hooks"))
+    import check_evidence
+
+    template = (ROOT / "plugin/skills/create-analysis-skill/references/skill-template.md").read_text()
+    report = template[template.index("# 장애 분석 보고서"):]
+    assert check_evidence.REPORT.search(report)
+    for kind in check_evidence.KINDS:
+        assert f"[{kind}-...]" in report
+    assert "evidence_id" in template and "/mcp" in template

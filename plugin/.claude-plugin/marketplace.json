@@ -6,7 +6,7 @@
     {
       "name": "incident-kit",
       "source": "./",
-      "description": "서비스 장애의 원인을 조사해 근거가 붙은 보고서를 쓴다"
+      "description": "서비스 장애의 원인을 조사해 근거가 붙은 보고서를 쓰고, 팀에 맞춘 분석 Skill을 만든다"
     }
   ]
 }

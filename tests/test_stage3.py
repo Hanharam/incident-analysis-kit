@@ -127,6 +127,32 @@ def test_skill_trigger(tmp_path, question, expected):
     assert used == expected, [c["name"] for c in calls]
 
 
+def skills_used(calls: list[dict]) -> set[str]:
+    return {c["input"].get("skill", "").split(":")[-1] for c in calls if c["name"] == "Skill"}
+
+
+@needs_claude
+def test_create_analysis_skill(tmp_path):
+    """요구 사항을 모두 준 요청으로 Skill을 만들게 하고, 실제 지표 이름과 근거 규칙이 들어갔는지 본다."""
+    request = (
+        "결제 장애만 보는 분석 스킬 만들어줘. 이름은 payment-incident. 범위는 ticket-api의 결제 기능. "
+        "판매 좌석 수와 결제된 예매 건수가 같아야 한다는 규칙을 항상 확인하고, 결제사 응답 시간을 먼저 봐. "
+        "보고서는 팀장이 읽고 결제사에 연락할지 정하는 용도로 짧게. 프로젝트에 저장. 더 묻지 말고 기본값으로 진행해."
+    )
+    calls = tool_calls(ask(tmp_path, request, "--max-turns", "15"))
+    assert "create-analysis-skill" in skills_used(calls)
+    assert "incident-analysis" not in skills_used(calls)
+    # .claude/는 보호 경로라 비대화 모드에서는 저장 허용을 받을 수 없다. 저장하려던 내용을 검사한다.
+    writes = [c["input"] for c in calls if c["name"] == "Write"]
+    text = next(w["content"] for w in writes if w["file_path"].endswith(".claude/skills/payment-incident/SKILL.md"))
+    assert re.search(r"^name: payment-incident$", text, re.M)
+    assert "# 장애 분석 보고서" in text and "evidence_id" in text
+    known = {m["name"] for s in call("list_services")["services"] for m in s["metrics"]}
+    named = set(re.findall(r"`([a-z]+(?:_[a-z0-9]+)+)`", text)) - {"list_services", "get_metrics", "search_logs",
+        "search_traces", "get_trace", "list_deploys", "search_runbook", "evidence_id"}  # fmt: skip
+    assert named <= known, named - known
+
+
 @needs_claude
 def test_report_for_scenario_1(tmp_path):
     events = ask(tmp_path, "예매가 왜 안 돼?")

@@ -60,5 +60,5 @@ Claude Code ─ HTTP + Bearer → mcp-server ─→ otel-lgtm, postgres(deployme
 - `scripts/publish-images.sh`는 `services/`의 이미지를 x86, ARM용으로 빌드해 Docker Hub `hanharam/incident-kit`에 올린다. **공개 저장소이고 이미지에 소스가 들어 있다.**
 - `docker-compose.yml`은 로컬 빌드와 허브 이미지에 같은 이름을 쓴다. `docker compose pull`을 하면 로컬에서 빌드한 이미지 대신 허브 이미지가 쓰인다.
 - **Hook:** 원본은 `plugin/hooks/`이고 `.claude/hooks`는 링크다. 이 저장소의 Claude Code에도 적용되어 `scenario.sh reset`, 볼륨 삭제, DB와 S3 변경이 차단된다. 사용자의 `python3`로 실행되므로 표준 라이브러리만 쓰고 Python 3.9에서도 동작해야 한다.
-- `plugin/`은 사용자에게 배포하는 플러그인이다. 공개되므로 장애의 정답이나 재현 코드를 넣지 않는다. `.claude/skills/incident-analysis`는 이 폴더를 가리키는 링크다. 고치면 `plugin.json`의 버전을 올리고 공개 저장소 `Hanharam/incident-kit-plugin`에도 반영한다.
+- `plugin/`은 사용자에게 배포하는 플러그인이다. 공개되므로 장애의 정답이나 재현 코드를 넣지 않는다. `.claude/skills/`의 `incident-analysis`와 `create-analysis-skill`은 이 폴더를 가리키는 링크다. 고치면 `plugin.json`의 버전을 올리고 공개 저장소 `Hanharam/incident-kit-plugin`에도 반영한다.
 - EC2 설치와 갱신, SSH 터널 접속, 외부 공개는 `docs/EC2.md`를 따른다.

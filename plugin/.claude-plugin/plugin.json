@@ -1,7 +1,7 @@
 {
   "name": "incident-kit",
-  "version": "0.2.0",
-  "description": "서비스 장애의 원인을 지표, 로그, 트레이스, 배포 이력으로 조사해 근거가 붙은 보고서를 쓴다",
+  "version": "0.3.0",
+  "description": "서비스 장애의 원인을 지표, 로그, 트레이스, 배포 이력으로 조사해 근거가 붙은 보고서를 쓰고, 팀에 맞춘 분석 Skill을 만든다",
   "author": { "name": "Hanharam" },
   "userConfig": {
     "server_url": {
