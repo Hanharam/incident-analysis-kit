@@ -199,7 +199,7 @@ Docker나 SSH 없이 Claude Code 플러그인만 설치하면 시연용 서버�
 
 | 항목 | 값 |
 |---|---|
-| 서버 주소 | `http://54.235.19.42:8100/mcp` |
+| 서버 주소 | `http://3.84.152.14:8100/mcp` |
 | 토큰 | `03b53f70673c6d90f85356e99d5dc187593c706bab376f4c` |
 | 플러그인 저장소 | `github.com/Hanharam/incident-kit-plugin` |
 | 소스 저장소 | `github.com/Hanharam/incident-analysis-kit` |
@@ -218,7 +218,7 @@ Docker나 SSH 없이 Claude Code 플러그인만 설치하면 시연용 서버�
         /plugin install incident-kit@incident-kit
         /plugin configure incident-kit@incident-kit
 
-3. `configure`가 묻는 두 값을 입력한다. **서버 주소**에는 `http://54.235.19.42:8100/mcp`, **개인 토큰**에는 위 표의 토큰을 넣는다.
+3. `configure`가 묻는 두 값을 입력한다. **서버 주소**에는 `http://3.84.152.14:8100/mcp`, **개인 토큰**에는 위 표의 토큰을 넣는다.
 4. Claude Code를 종료했다가 다시 실행한다.
 5. `/mcp`를 입력해 `incident-kit`이 connected로 표시되는지 확인한다.
 6. "조회할 수 있는 서비스 목록 보여줘"라고 물어 `ticket-api`가 나오면 준비가 끝난 것이다.
