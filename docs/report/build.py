@@ -42,6 +42,13 @@ pre { font-family: "SF Mono", Menlo, monospace; font-size: 7.6pt; line-height: 1
 figure { margin: 12px 0 16px; break-inside: avoid; }
 figure img { width: 100%; border: 1px solid #e2e2e2; }
 figcaption { color: #666; font-size: 8.5pt; margin-top: 6px; text-align: center; }
+nav.toc { break-after: page; }
+nav.toc h2 { margin: 0 0 8px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc > ol > li { margin: 5px 0 0; font-weight: 700; }
+nav.toc ol ol { padding-left: 16px; font-size: 8.9pt; line-height: 1.4; }
+nav.toc ol ol li { margin: 0; font-weight: 400; }
+nav.toc a { color: inherit; text-decoration: none; }
 .note { border-left: 2px solid #999; padding: 4px 10px; color: #666; font-size: 9pt; margin: 8px 0; }
 """
 
@@ -130,7 +137,7 @@ v1.5.0에서 좌석 선점이 "빈 좌석인지 확인"과 "선점으로 변경"
 - 두 수의 차이가 0보다 커지면 바로 알림
 
 저장 경로: reports/2026-12-13-1404-좌석-중복판매.md</pre>
-<figcaption>그림 3. 키트가 작성한 실제 보고서 (Claude Code 화면, 발췌)</figcaption></figure>"""
+<figcaption>그림 3. 공용 서버(EC2)에서 키트가 작성한 실제 보고서 (Claude Code 화면)</figcaption></figure>"""
 
 HOOK = """<figure><pre>$ 명령 실행 전 검사 (block_destructive.py)
 입력: docker volume rm incident-kit_postgres-data
@@ -157,11 +164,38 @@ BLOCKS = {
 }
 
 
+def add_toc(body: str) -> str:
+    """제목에 id를 붙이고 <!-- TOC --> 자리에 2단계 목차를 넣는다."""
+    items: list[tuple[int, str, str]] = []
+
+    def anchor(m: re.Match) -> str:
+        sid = f"s{len(items) + 1}"
+        items.append((int(m.group(1)), sid, m.group(2)))
+        return f'<h{m.group(1)} id="{sid}">{m.group(2)}</h{m.group(1)}>'
+
+    body = re.sub(r"<h([23])>(.*?)</h\1>", anchor, body)
+    html, open_sub = ['<nav class="toc"><h2>목차</h2><ol>'], False
+    for i, (level, sid, text) in enumerate(items):
+        link = f'<a href="#{sid}">{text}</a>'
+        if level == 2:
+            html.append("</ol></li>" if open_sub else "</li>" if i else "")
+            html.append(f"<li>{link}")
+            open_sub = False
+        else:
+            html.append("" if open_sub else "<ol>")
+            html.append(f"<li>{link}</li>")
+            open_sub = True
+    html.append("</ol></li></ol></nav>" if open_sub else "</li></ol></nav>")
+    return body.replace("<!-- TOC -->", "".join(html))
+
+
 def build(source: str, output: str) -> None:
     text = (HERE / source).read_text(encoding="utf-8")
     title = text.splitlines()[0].lstrip("# ").strip()
     body = markdown.markdown(text, extensions=["tables", "fenced_code"])
-    body = re.sub(r"<!-- (\S+) -->", lambda m: BLOCKS[m.group(1)], body)
+    body = re.sub(r"<!-- (FIG:\S+) -->", lambda m: BLOCKS[m.group(1)], body)
+    if "<!-- TOC -->" in body:
+        body = add_toc(body)
     html = HERE / source.replace(".md", ".html")
     html.write_text(
         f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><title>{title}</title>'
